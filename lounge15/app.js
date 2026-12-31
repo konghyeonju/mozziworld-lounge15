@@ -89,7 +89,8 @@ const WINDOWS = [
   { id: 'newyork', label: '뉴욕', sub: 'New York' },
 ];
 const TRACKS = [
-  { id: 'intro', title: '모던록 피아노 인트로', sub: '짧게 듣고 마음 고르기 · 10초', file: 'assets/audio/intro.mp3', icon: '♪' },
+  { id: 'intro', title: '모던록 피아노 인트로 (10초 미리듣기)', sub: '짧게 듣고 마음 고르기 · 10초', file: 'assets/audio/intro.mp3', icon: '♪' },
+  { id: 'introFull', title: '모던록 피아노 인트로', sub: '풀버전 · 2분 20초', file: 'assets/audio/modernrock_piano_intro.mp3', icon: '♬' },
   { id: 'song', title: '모찌 모던록 송', sub: '“괜찮아 조금 돌아가도 돼” — 라운지 주제와 맞는 가사', file: 'assets/audio/song.mp3', icon: '♫' },
   { id: 'ambient', title: '브라우저 앰비언트 사운드', sub: '도서관 공기의 소리 · 잔잔한 빗소리 (자동 생성)', icon: '≋' },
 ];
@@ -3345,7 +3346,7 @@ function renderResultHTML() {
 }
 
 /* ------------------------------------------------------------------ *
- * 10. 음악 (MP3 2곡 + Web Audio 앰비언트) & 미니 플레이어
+ * 10. 음악 (MP3 3곡 + Web Audio 앰비언트) & 미니 플레이어
  * ------------------------------------------------------------------ */
 const audioEl = new Audio();
 audioEl.preload = 'auto';
