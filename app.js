@@ -759,6 +759,8 @@ function addStamps(n) {
 function onLevelUp(prev, info) {
   playVoice('levelup');
   if (isSheetOpen()) { pendingLevelUp = info; return; }
+  /* 롤러코스터 코스 진행 중에는 레벨업 시트를 나중으로 미루고, 코스를 닫을 때 보여 준다 */
+  if (window.MozziCoaster && window.MozziCoaster.isOpen && window.MozziCoaster.isOpen()) { window.__mozziCoasterLevelUp = info; return; }
   showLevelUpSheet(info);
 }
 
@@ -2458,17 +2460,11 @@ function renderLearn() {
       '<button class="btn ghost sm" type="button" data-act="voice-learn">다시 듣기</button>' +
     '</div>';
 
-  const coaster =
-    '<div class="card coaster-card" id="coasterCard">' +
-      '<div class="cc-head"><div><div class="kicker">🎢 모찌 롤러코스터 퀴즈</div><div class="cc-title">5문제 코스를 달려 볼까요?</div></div><span class="cc-emoji">🎢</span></div>' +
-      '<div class="cc-stats"><span>🚂 탑승 ' + stats.rides + '회</span><span>🏆 최고 ' + stats.bestScore + '점</span><span>🔥 최고 콤보 ' + stats.bestCombo + '</span></div>' +
-      '<div class="chip-line" id="quizSubjects">' +
-        [['mix', '🎲 전체 섞기'], ['math', '📐 수학'], ['english', '🔤 영어'], ['science', '🔬 과학'], ['social', '🗺️ 사회'], ['economy', '💰 경제'], ['coding', '💻 코딩']].map((p) =>
-          '<button class="qchip' + (sel.subject === p[0] ? ' on' : '') + '" type="button" data-act="quiz-subject" data-subject="' + p[0] + '">' + p[1] + '</button>'
-        ).join('') +
-      '</div>' +
-      '<button class="btn primary wide" type="button" data-act="quiz-start">🚀 퀴즈 출발!</button>' +
-    '</div>';
+  /* 🎢 롤러코스터 퀴즈 코스 설정 카드 (rollercoaster.js 가 과목·단원·문항 수 선택 UI 를 만든다) */
+  const coaster = (window.MozziCoaster && window.MozziCoaster.setupCardHTML)
+    ? window.MozziCoaster.setupCardHTML(sel, stats)
+    : '<div class="card coaster-card" id="coasterCard"><div class="cc-head"><div><div class="kicker">🎢 모찌 롤러코스터 퀴즈</div><div class="cc-title">코스를 달려 볼까요?</div></div><span class="cc-emoji">🎢</span></div>' +
+      '<button class="btn primary wide" type="button" data-act="quiz-start">🎢 롤러코스터 출발!</button></div>';
 
   const lvTest =
     '<div class="card lvtest-card" id="levelTestCard">' +
@@ -3592,15 +3588,32 @@ function handleAction(act, el) {
     case 'voice-streak': playVoice('streak'); if (!voiceOn()) toast('🔇 음성이 꺼져 있어요. 상단바에서 켜 주세요'); break;
     case 'voice-levelup': playVoice('levelup'); if (!voiceOn()) toast('🔇 음성이 꺼져 있어요. 상단바에서 켜 주세요'); break;
     case 'quiz-subject': {
-      const sel = Object.assign({ subject: 'mix' }, lsGet(K.coasterSel, {}));
+      const sel = Object.assign({ subject: 'mix', unit: 'all', length: 5 }, lsGet(K.coasterSel, {}));
       sel.subject = el.dataset.subject || 'mix';
+      sel.unit = 'all';
+      lsSet(K.coasterSel, sel);
+      render();
+      break;
+    }
+    case 'quiz-unit': {
+      const sel = Object.assign({ subject: 'mix', unit: 'all', length: 5 }, lsGet(K.coasterSel, {}));
+      sel.unit = el.dataset.unit || 'all';
+      lsSet(K.coasterSel, sel);
+      render();
+      break;
+    }
+    case 'quiz-length': {
+      const sel = Object.assign({ subject: 'mix', unit: 'all', length: 5 }, lsGet(K.coasterSel, {}));
+      const n = Number(el.dataset.length) || 5;
+      sel.length = [5, 8, 12].indexOf(n) >= 0 ? n : 5;
       lsSet(K.coasterSel, sel);
       render();
       break;
     }
     case 'quiz-start': {
-      const sel = Object.assign({ subject: 'mix' }, lsGet(K.coasterSel, {}));
-      startQuiz(sel.subject);
+      const sel = Object.assign({ subject: 'mix', unit: 'all', length: 5 }, lsGet(K.coasterSel, {}));
+      if (window.MozziCoaster && window.MozziCoaster.open) window.MozziCoaster.open(sel);
+      else startQuiz(sel.subject);
       break;
     }
     case 'lvtest-start': startLevelTest(); break;
@@ -3719,7 +3732,11 @@ function onSheetClick(e) {
   const lvskip = t.closest('[data-lvskip]'); if (lvskip) { skipLvTest(lvskip.dataset.lvskip); return; }
   const lvact = t.closest('[data-lvact]');
   if (lvact) {
-    if (lvact.dataset.lvact === 'coaster') { pendingLevelUp = null; startQuiz('mix'); }
+    if (lvact.dataset.lvact === 'coaster') {
+      pendingLevelUp = null; closeSheet();
+      const sel = Object.assign({ subject: 'mix', unit: 'all', length: 5 }, lsGet(K.coasterSel, {}));
+      if (window.MozziCoaster && window.MozziCoaster.open) window.MozziCoaster.open(sel); else startQuiz('mix');
+    }
     else { closeSheet(); render(); }
     return;
   }
@@ -3778,6 +3795,30 @@ function liveTick() {
  * ------------------------------------------------------------------ */
 function init() {
   migrateLegacy();
+  /* 롤러코스터 퀴즈(rollercoaster.js)가 앱의 퀴즈 은행·보상·오답노트를 그대로 재사용할 수 있게 다리를 놓는다 */
+  window.__mozziCoasterBridge = {
+    quizBank: QUIZ_BANK,
+    addWrongNote: addWrongNote,
+    applyReward: applyReward,
+    recordActivityDay: recordActivityDay,
+    addXpOnly: addXpOnly,
+    addCoins: function (n) { st.setCoins(st.coins() + n); },
+    getWallet: function () {
+      const L = levelInfo(st.xp());
+      return { xp: st.xp(), coins: st.coins(), snacks: st.snacks(), stamps: st.stamps(), level: L.lv, levelName: L.name, streak: num(K.streak, 0) };
+    },
+    playVoice: playVoice,
+    confetti: confetti,
+    toast: toast,
+    mozziSVG: mozziSVG,
+    petEquip: petEquipForSVG,
+    showLevelUp: showLevelUpSheet,
+    keys: K,
+    lsGet: lsGet,
+    lsSet: lsSet,
+    shuffle: shuffle,
+    refresh: function () { render(); },
+  };
   bindGlobal();
   const hash = (location.hash || '').replace('#', '');
   activeTab = TABS.some((t) => t.id === hash) ? hash : 'home';
