@@ -916,6 +916,175 @@ function initMaterials() {
   MAT.black = std(0x1E1814, 0.5);
   MAT.white = std(0xF9F5EC, 0.7);
   MAT.frameDark = std(0x5E4130, 0.6);
+  MAT.skyFrame = std(0x7A634B, 0.56, 0.3);
+  MAT.cornice = std(0xE9DAC2, 0.94);
+}
+
+/* ---- 유리 천장(아트리움 스카이라이트) · 하늘 돔 ----
+ * 방 위 천장을 유리 스카이라이트로 바꾸고, 그 너머로 시간대(낮·노을·밤)에 맞는
+ * 하늘 돔을 띄운다. 유리·창살·하늘은 모두 시간대 보간(timeState)에 맞춰 함께 변한다. */
+const SKYLIGHT = { x0: -10.2, x1: 10.2, z0: -11.5, z1: 13.4, cols: 7, rows: 8 };
+function skyRand(seed) { let s = seed; return () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; }
+function skyCloud(g, x, y, rx, ry, col, a) {
+  g.save();
+  g.translate(x, y); g.scale(1, ry / rx);
+  const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+  rg.addColorStop(0, `rgba(${col},${a})`);
+  rg.addColorStop(0.55, `rgba(${col},${(a * 0.55).toFixed(3)})`);
+  rg.addColorStop(1, `rgba(${col},0)`);
+  g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rx, 0, Math.PI * 2); g.fill();
+  g.restore();
+}
+function skyCanvas(kind) {
+  const W2 = 2048, H2 = 1024;
+  const c = makeCanvas(W2, H2), g = c.getContext('2d');
+  // 캔버스 위 = 천정(zenith), 가운데 = 지평선. 구면 SphereGeometry 의 uv 와 그대로 맞는다.
+  const stops = kind === 'day'
+    ? [[0, '#2A66C8'], [0.16, '#3E88DC'], [0.32, '#6FB0EA'], [0.44, '#A9D4F5'], [0.5, '#D3E9F9'], [0.56, '#DDEEF9'], [1, '#C4D8E8']]
+    : kind === 'sunset'
+      ? [[0, '#2B3672'], [0.16, '#514F96'], [0.30, '#9C6BA6'], [0.41, '#D9838F'], [0.48, '#F5A97A'], [0.53, '#FFD5A1'], [0.6, '#F3B58C'], [1, '#7E6170']]
+      : [[0, '#050A1E'], [0.18, '#081230'], [0.36, '#101F4A'], [0.47, '#1B2C5C'], [0.53, '#243565'], [0.6, '#1A2750'], [1, '#0C1226']];
+  const grd = g.createLinearGradient(0, 0, 0, H2);
+  for (const [p, col] of stops) grd.addColorStop(p, col);
+  g.fillStyle = grd; g.fillRect(0, 0, W2, H2);
+  const rnd = skyRand(kind === 'day' ? 20261231 : kind === 'sunset' ? 19891020 : 5867);
+  const wrap = (fn, x) => { fn(x); fn(x - W2); fn(x + W2); };
+  if (kind === 'day') {
+    // 부드러운 햇빛 번짐 (북동쪽 하늘)
+    const sx = W2 * 0.80, sy = H2 * 0.24;
+    const sun = g.createRadialGradient(sx, sy, 0, sx, sy, 120);
+    sun.addColorStop(0, 'rgba(255,252,235,0.92)'); sun.addColorStop(0.22, 'rgba(255,246,214,0.4)'); sun.addColorStop(1, 'rgba(255,246,214,0)');
+    g.fillStyle = sun; g.beginPath(); g.arc(sx, sy, 120, 0, Math.PI * 2); g.fill();
+    // 섬세한 옅은 구름 다발 — 온 하늘에 고루, 북쪽(스카이라이트 정면)에는 더 풍성하게
+    const puff = (cxp, cyp, sp, aScale) => {
+      const n = 4 + Math.floor(rnd() * 5);
+      for (let i = 0; i < n; i++) {
+        const ox = (rnd() - 0.5) * 360 * sp, oy = (rnd() - 0.5) * 54 * sp;
+        const rx = (50 + rnd() * 130) * sp, ry = rx * (0.10 + rnd() * 0.10);
+        const a = Math.min(0.34, (0.10 + rnd() * 0.15) * aScale);
+        wrap((x) => skyCloud(g, x + ox, cyp + oy, rx, ry, '255,255,255', a), cxp);
+      }
+    };
+    for (let k = 0; k < 18; k++) puff(rnd() * W2, H2 * (0.05 + rnd() * 0.38), 0.5 + rnd() * 0.8, 1);
+    for (let k = 0; k < 9; k++) puff(W2 * (0.64 + rnd() * 0.26), H2 * (0.12 + rnd() * 0.28), 0.5 + rnd() * 0.75, 1.1);
+  } else if (kind === 'sunset') {
+    const gx = W2 * 0.72, gy = H2 * 0.48;
+    const glow = g.createRadialGradient(gx, gy, 0, gx, gy, 230);
+    glow.addColorStop(0, 'rgba(255,214,150,0.9)'); glow.addColorStop(0.4, 'rgba(255,170,110,0.36)'); glow.addColorStop(1, 'rgba(255,160,100,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(gx, gy, 230, 0, Math.PI * 2); g.fill();
+    // 금빛·장밋빛으로 물든 구름
+    const puff = (cxp, cyp, sp) => {
+      const n = 6 + Math.floor(rnd() * 8);
+      for (let i = 0; i < n; i++) {
+        const ox = (rnd() - 0.5) * 420 * sp, oy = (rnd() - 0.5) * 54 * sp;
+        const rx = (70 + rnd() * 190) * sp, ry = rx * (0.14 + rnd() * 0.13);
+        const a1 = 0.14 + rnd() * 0.16, a2 = 0.22 + rnd() * 0.24;
+        wrap((x) => skyCloud(g, x + ox, cyp + oy, rx, ry, '120,78,110', a1), cxp);
+        wrap((x) => skyCloud(g, x + ox, cyp + oy + ry * 0.7, rx * 0.9, ry * 0.9, '255,186,132', a2), cxp);
+      }
+    };
+    for (let k = 0; k < 24; k++) puff(rnd() * W2, H2 * (0.10 + rnd() * 0.36), 0.6 + rnd() * 1.05);
+    for (let k = 0; k < 10; k++) puff(W2 * (0.62 + rnd() * 0.28), H2 * (0.12 + rnd() * 0.30), 0.55 + rnd() * 0.85);
+  } else {
+    // 별 · 은은하게 반짝이는 별들
+    for (let i = 0; i < 2200; i++) {
+      const x = rnd() * W2, y = Math.pow(rnd(), 1.25) * H2 * 0.52;
+      const r = 0.55 + rnd() * rnd() * 1.9, a = 0.3 + rnd() * 0.7;
+      g.fillStyle = `rgba(${rnd() < 0.2 ? '205,220,255' : '255,248,235'},${a.toFixed(2)})`;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      if (rnd() < 0.05) {
+        const rg = g.createRadialGradient(x, y, 0, x, y, r * 7);
+        rg.addColorStop(0, `rgba(232,240,255,${(a * 0.55).toFixed(2)})`); rg.addColorStop(1, 'rgba(232,240,255,0)');
+        g.fillStyle = rg; g.beginPath(); g.arc(x, y, r * 7, 0, Math.PI * 2); g.fill();
+      }
+    }
+    // 초승달 + 은은한 달빛 고리
+    const mx = W2 * 0.76, my = H2 * 0.26, mr = 15;
+    const halo = g.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 6.0);
+    halo.addColorStop(0, 'rgba(214,226,255,0.36)'); halo.addColorStop(0.45, 'rgba(190,206,255,0.12)'); halo.addColorStop(1, 'rgba(190,206,255,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(mx, my, mr * 6.0, 0, Math.PI * 2); g.fill();
+    g.save();
+    g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#F7F2DF'; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
+    g.fillStyle = grd; g.beginPath(); g.arc(mx + 6.8, my - 3.2, mr * 0.93, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+  return c;
+}
+function skylightGlassCanvas() {
+  const c = makeCanvas(1024, 1024), g = c.getContext('2d');
+  g.clearRect(0, 0, 1024, 1024);
+  // 옅은 하늘빛 유리
+  g.fillStyle = 'rgba(198,224,246,0.30)'; g.fillRect(0, 0, 1024, 1024);
+  // 비스듬한 반사 광택(유리 느낌)
+  const sheen = (x, wd, a) => {
+    const lg = g.createLinearGradient(x, 0, x + wd, 0);
+    lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, `rgba(255,255,255,${a})`); lg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = lg;
+    g.save(); g.translate(512, 512); g.rotate(-0.62); g.translate(-512, -512);
+    g.fillRect(x - 600, -260, wd, 1700);
+    g.restore();
+  };
+  sheen(160, 96, 0.24); sheen(300, 26, 0.18); sheen(620, 140, 0.2);
+  return c;
+}
+function buildSkylight() {
+  const S = SKYLIGHT, Hc = ROOM.H;
+  const w = S.x1 - S.x0, d = S.z1 - S.z0;
+  const cx = (S.x0 + S.x1) / 2, cz = (S.z0 + S.z1) / 2;
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); scene.add(m); return m; };
+
+  // 1) 외곽 회벽 천장 띠 — 벽·책장·갤러리 위를 덮는 아치트라브
+  add(new THREE.BoxGeometry(26, 0.38, S.z0 + 13.2), MAT.cornice, 0, Hc - 0.19, (-13.2 + S.z0) / 2);
+  add(new THREE.BoxGeometry(26, 0.38, 15.7 - S.z1), MAT.cornice, 0, Hc - 0.19, (15.7 + S.z1) / 2);
+  add(new THREE.BoxGeometry(S.x0 + 13.2, 0.38, d), MAT.cornice, (-13.2 + S.x0) / 2, Hc - 0.19, cz);
+  add(new THREE.BoxGeometry(13.2 - S.x1, 0.38, d), MAT.cornice, (13.2 + S.x1) / 2, Hc - 0.19, cz);
+
+  // 2) 스카이라이트 테두리 몰딩(크림 코니스) + 얇은 목재 트림
+  const cw = 0.5, ch = 0.46;
+  add(new THREE.BoxGeometry(w + cw * 2, ch, cw), MAT.cream, cx, Hc - ch / 2, S.z0 - cw / 2);
+  add(new THREE.BoxGeometry(w + cw * 2, ch, cw), MAT.cream, cx, Hc - ch / 2, S.z1 + cw / 2);
+  add(new THREE.BoxGeometry(cw, ch, d), MAT.cream, S.x0 - cw / 2, Hc - ch / 2, cz);
+  add(new THREE.BoxGeometry(cw, ch, d), MAT.cream, S.x1 + cw / 2, Hc - ch / 2, cz);
+  const tw = 0.22, th = 0.3;
+  add(new THREE.BoxGeometry(w + tw * 2, th, tw), MAT.skyFrame, cx, Hc - th / 2, S.z0 + tw / 2);
+  add(new THREE.BoxGeometry(w + tw * 2, th, tw), MAT.skyFrame, cx, Hc - th / 2, S.z1 - tw / 2);
+  add(new THREE.BoxGeometry(tw, th, d), MAT.skyFrame, S.x0 + tw / 2, Hc - th / 2, cz);
+  add(new THREE.BoxGeometry(tw, th, d), MAT.skyFrame, S.x1 - tw / 2, Hc - th / 2, cz);
+
+  // 3) 창살(래프터) 격자 — 얇고 또렷한 목재-청동 빛살
+  for (let i = 1; i < S.cols; i++) {
+    const x = S.x0 + w * i / S.cols;
+    add(new THREE.BoxGeometry(0.14, 0.32, d), MAT.skyFrame, x, Hc - 0.16, cz);
+  }
+  for (let j = 1; j < S.rows; j++) {
+    const z = S.z0 + d * j / S.rows;
+    add(new THREE.BoxGeometry(w, 0.2, 0.13), MAT.skyFrame, cx, Hc - 0.10, z);
+  }
+  add(new THREE.BoxGeometry(0.32, 0.42, d), MAT.skyFrame, cx, Hc - 0.21, cz);   // 가운데 굵은 들보
+
+  // 4) 유리 판 — 하늘빛 + 은은한 반사 광택
+  const glassMat = new THREE.MeshBasicMaterial({ map: canvasTex(skylightGlassCanvas()), transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, d), glassMat);
+  glass.rotation.x = Math.PI / 2;
+  glass.position.set(cx, Hc + 0.015, cz);
+  glass.renderOrder = 3;
+  scene.add(glass);
+
+  // 5) 하늘 돔 — 낮·노을·밤 세 장을 겹쳐 두고 시간대에 맞춰 교차 페이드
+  world.skylight = { glassMat, skyMats: {}, glass, skyRadius: 86 };
+  const skyGeo = new THREE.SphereGeometry(86, 48, 32);
+  for (const kind of ['day', 'sunset', 'night']) {
+    const tex = canvasTex(skyCanvas(kind));
+    tex.wrapS = THREE.RepeatWrapping;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, transparent: true, depthWrite: false, opacity: kind === 'day' ? 1 : 0, fog: false });
+    const mesh = new THREE.Mesh(skyGeo, mat);
+    mesh.position.set(0, 0, 1.25);
+    mesh.renderOrder = -2;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    world.skylight.skyMats[kind] = mat;
+  }
 }
 
 /* ---- 월드 빌드 ---- */
@@ -932,6 +1101,7 @@ const world = {
   seatLabel: null, zoneLabels: {},
   bubbles: [],
   lights: null,
+  skylight: null,
 };
 
 function buildWorld() {
@@ -942,14 +1112,8 @@ function buildWorld() {
   floorMesh.position.set(0, 0, 1.25);
   scene.add(floorMesh);
 
-  /* ---- 천장 ---- */
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(26, 28.6), std(0xF2E8D8, 0.95));
-  ceil.rotation.x = Math.PI / 2; ceil.position.set(0, ROOM.H, 1.25);
-  scene.add(ceil);
-  for (const z of [-10.8, -6.5, -2.2, 2.1, 6.4, 10.6, 14.2]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(26, 0.36, 0.34), MAT.oak);
-    beam.position.set(0, ROOM.H - 0.18, z); scene.add(beam);
-  }
+  /* ---- 천장: 유리 스카이라이트 + 하늘 돔 ---- */
+  buildSkylight();
   // 천장 몰딩(벽 상단)
   for (const z of [-12.86, 15.36]) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(26, 0.3, 0.28), MAT.cream);
@@ -2151,8 +2315,11 @@ function updateFriends(dt, t) {
 /* ------------------------------------------------------------------ *
  * 7. 카메라 · 입력 · 이동
  * ------------------------------------------------------------------ */
-const orbit = { theta: 0, phi: 1.1, radius: 7.6 };
-const orbitT = { theta: 0, phi: 1.1, radius: 7.6 };
+const orbit = { theta: 0, phi: 1.1, radius: 7.6, lift: 0 };
+const orbitT = { theta: 0, phi: 1.1, radius: 7.6, lift: 0 };
+const ORBIT_LIFT_MAX = 7.0;        // 위로 드래그하면 천장 스카이라이트를 올려다보는 높이
+const ORBIT_LIFT_PER_RAD = 5.6;
+const SEAT_LIFT_MAX = 4.2;         // 앉아서 위로 드래그 → 창 위쪽·천장 올려다보기
 const camState = {
   pos: new THREE.Vector3(0, 3.0, 18),
   look: new THREE.Vector3(0, 1.1, 10),
@@ -2162,6 +2329,7 @@ const camState = {
 let orbitDragging = false;
 
 function setCameraPreset() {
+  orbitT.lift = 0;
   if (state.mode === 'walk') {
     orbitT.theta = 0; orbitT.phi = 1.05; orbitT.radius = 7.4;
   } else if (state.mode === 'rest') {
@@ -2176,11 +2344,12 @@ function computeDesiredCamera() {
   if (state.mode === 'seated') {
     const bx = state.seat !== null ? BOOTH_X[state.seat] : 0;
     camState.desiredPos.set(bx + 0.82, 2.15, -5.9);
-    camState.desiredLook.set(bx - 0.14, 2.2, -12.6);
+    // 위로 드래그하면 시선이 천장으로 올라간다
+    camState.desiredLook.set(bx - 0.14, 2.2 + orbit.lift * 0.55, -12.6);
   } else if (state.mode === 'deskZoom') {
     const bx = state.seat !== null ? BOOTH_X[state.seat] : 0;
     camState.desiredPos.set(bx + 0.55, 1.58, -9.95);
-    camState.desiredLook.set(bx + 0.0, 1.22, -12.28);
+    camState.desiredLook.set(bx + 0.0, 1.22 + orbit.lift * 0.5, -12.28);
   } else {
     const lookH = state.mode === 'rest' ? 1.0 : 1.15;
     const lx = px, ly = lookH, lz = pz;
@@ -2196,7 +2365,8 @@ function computeDesiredCamera() {
     const cy = ly + r * dyu;
     const cz = lz + r * dzu;
     camState.desiredPos.set(cx, cy, cz);
-    camState.desiredLook.set(lx, ly, lz);
+    // 위로 당기면(드래그) 시선만 천장 스카이라이트로 올라간다 (카메라 궤도는 그대로)
+    camState.desiredLook.set(lx, ly + orbit.lift, lz);
   }
 }
 
@@ -2215,9 +2385,26 @@ function setupInput() {
     drag.x = e.clientX; drag.y = e.clientY;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 7) drag.moved = true;
     if (drag.moved && (state.mode === 'walk' || state.mode === 'rest')) {
-      orbitT.theta -= dx * 0.0056;
-      orbitT.phi = clamp(orbitT.phi - dy * 0.0042, 0.45, 1.42);
-    }
+        orbitT.theta -= dx * 0.0056;
+        const dphi = -dy * 0.0042;
+        if (dphi > 0) {
+          // 위로 드래그: 먼저 카메라를 수평(phi 1.42)까지 내렸다가, 더 당기면 시선을 천장으로 올린다
+          const room = 1.42 - orbitT.phi;
+          const used = Math.min(room, dphi);
+          orbitT.phi = Math.min(1.42, orbitT.phi + used);
+          orbitT.lift = clamp(orbitT.lift + (dphi - used) * ORBIT_LIFT_PER_RAD, 0, ORBIT_LIFT_MAX);
+        } else if (dphi < 0) {
+          // 아래로 드래그: 먼저 올린 시선을 내리고, 그 다음 카메라를 올린다
+          let rest = -dphi;
+          const lower = Math.min(rest, orbitT.lift / ORBIT_LIFT_PER_RAD);
+          orbitT.lift = Math.max(0, orbitT.lift - lower * ORBIT_LIFT_PER_RAD);
+          rest -= lower;
+          if (rest > 0) orbitT.phi = clamp(orbitT.phi - rest, 0.45, 1.42);
+        }
+      } else if (drag.moved && (state.mode === 'seated' || state.mode === 'deskZoom')) {
+        // 앉은 자리에서도 위로 살짝 드래그하면 창 위쪽·유리 천장을 올려다볼 수 있다
+        orbitT.lift = clamp(orbitT.lift - dy * 0.028, 0, SEAT_LIFT_MAX);
+      }
   });
   const endDrag = (e) => {
     if (!drag || (e && e.pointerId !== drag.id)) return;
@@ -2530,7 +2717,7 @@ function standUp() {
   player.ry = Math.PI; player.targetRy = Math.PI;
   updateLampStates();
   updateLabelVisibility();
-  orbitT.theta = 0; orbitT.phi = 1.05; orbitT.radius = 6.4;
+  orbitT.theta = 0; orbitT.phi = 1.05; orbitT.radius = 6.4; orbitT.lift = 0;
   renderBottombar();
   showToast('일어났어요');
 }
@@ -2553,7 +2740,7 @@ function standFromCushion() {
   const nx = clamp(c.x + Math.sin(c.a) * 1.15, BOUNDS.minX, BOUNDS.maxX);
   const nz = clamp(c.z + Math.cos(c.a) * 1.15, BOUNDS.minZ, BOUNDS.maxZ);
   player.pos.set(nx, 0, nz);
-  orbitT.theta = 0; orbitT.phi = 1.08; orbitT.radius = 7.0;
+  orbitT.theta = 0; orbitT.phi = 1.08; orbitT.radius = 7.0; orbitT.lift = 0;
   updateLabelVisibility();
   renderBottombar();
   showToast('일어났어요');
@@ -3302,14 +3489,15 @@ function autoTimeKey() {
 function effectiveTime() { return state.timeMode === 'auto' ? autoTimeKey() : state.timeMode; }
 function timeLabel(t) { return t === 'day' ? '낮' : t === 'sunset' ? '노을' : '밤'; }
 const TIME_PRESET = {
-  day: { hemiSky: 0xFFF2DC, hemiGround: 0x6E533C, hemiInt: 0.5, dir: 0xFFEBCF, dirInt: 0.52, amb: 0.11, bg: 0xBFD3E6, backTint: 0xFFFFFF, lightsOp: 0.0, pendant: 1.05, lamp: 1.0 },
-  sunset: { hemiSky: 0xFFBE85, hemiGround: 0x5E4132, hemiInt: 0.5, dir: 0xFF9455, dirInt: 0.85, amb: 0.1, bg: 0xE3A070, backTint: 0xFFB98C, lightsOp: 0.32, pendant: 1.8, lamp: 1.2 },
-  night: { hemiSky: 0x3C4C78, hemiGround: 0x1E1610, hemiInt: 0.33, dir: 0x9DB2EE, dirInt: 0.26, amb: 0.085, bg: 0x111829, backTint: 0x50609A, lightsOp: 0.95, pendant: 2.4, lamp: 1.5 },
+  day: { hemiSky: 0xFFF2DC, hemiGround: 0x6E533C, hemiInt: 0.5, dir: 0xFFEBCF, dirInt: 0.52, amb: 0.11, bg: 0xBFD3E6, backTint: 0xFFFFFF, lightsOp: 0.0, pendant: 1.05, lamp: 1.0, glassOp: 0.55, skyDay: 1, skySunset: 0, skyNight: 0 },
+  sunset: { hemiSky: 0xFFBE85, hemiGround: 0x5E4132, hemiInt: 0.5, dir: 0xFF9455, dirInt: 0.85, amb: 0.1, bg: 0xE3A070, backTint: 0xFFB98C, lightsOp: 0.32, pendant: 1.8, lamp: 1.2, glassOp: 0.5, skyDay: 0, skySunset: 1, skyNight: 0 },
+  night: { hemiSky: 0x3C4C78, hemiGround: 0x1E1610, hemiInt: 0.33, dir: 0x9DB2EE, dirInt: 0.26, amb: 0.085, bg: 0x111829, backTint: 0x50609A, lightsOp: 0.95, pendant: 2.4, lamp: 1.5, glassOp: 0.3, skyDay: 0, skySunset: 0, skyNight: 1 },
 };
 const timeState = { cur: null, target: null };
 function clonePreset(p) {
   return {
     hemiInt: p.hemiInt, dirInt: p.dirInt, amb: p.amb, lightsOp: p.lightsOp, pendant: p.pendant, lamp: p.lamp,
+    glassOp: p.glassOp, skyDay: p.skyDay, skySunset: p.skySunset, skyNight: p.skyNight,
     hemiSky: new THREE.Color(p.hemiSky), hemiGround: new THREE.Color(p.hemiGround), dir: new THREE.Color(p.dir),
     bg: new THREE.Color(p.bg), backTint: new THREE.Color(p.backTint),
   };
@@ -3336,13 +3524,21 @@ function applyTimeToScene() {
   }
   for (const pm of world.pendants) pm.emissiveIntensity = c.pendant;
   world.timeLamp = c.lamp;
+  // 유리 천장 스카이라이트: 유리 광택 + 하늘 돔(낮·노을·밤) 교차 페이드
+  const sk = world.skylight;
+  if (sk) {
+    sk.glassMat.opacity = c.glassOp;
+    sk.skyMats.day.opacity = c.skyDay;
+    sk.skyMats.sunset.opacity = c.skySunset;
+    sk.skyMats.night.opacity = c.skyNight;
+  }
 }
 function updateTimeLerp(dt) {
   if (!timeState.cur || !timeState.target) return;
   const c = timeState.cur, t = timeState.target;
   const k = Math.min(1, dt * 2.4);
   let changed = false;
-  for (const key of ['hemiInt', 'dirInt', 'amb', 'lightsOp', 'pendant', 'lamp']) {
+  for (const key of ['hemiInt', 'dirInt', 'amb', 'lightsOp', 'pendant', 'lamp', 'glassOp', 'skyDay', 'skySunset', 'skyNight']) {
     if (Math.abs(c[key] - t[key]) > 0.001) { c[key] = lerp(c[key], t[key], k); changed = true; }
   }
   for (const key of ['hemiSky', 'hemiGround', 'dir', 'bg', 'backTint']) {
@@ -3506,6 +3702,7 @@ function animate(now) {
   orbit.theta = damp(orbit.theta, orbitT.theta, 8, dt);
   orbit.phi = damp(orbit.phi, orbitT.phi, 8, dt);
   orbit.radius = damp(orbit.radius, orbitT.radius, 6, dt);
+  orbit.lift = damp(orbit.lift, orbitT.lift, 8, dt);
 
   // 플레이어 이동
   updatePlayerMovement(dt);
@@ -3680,7 +3877,7 @@ async function init() {
   // 플레이어 초기 위치: 입구 앞
   player.pos.set(0, 0, 10.4);
   player.ry = Math.PI; player.targetRy = Math.PI;
-  orbit.theta = orbitT.theta = -0.5; orbit.phi = orbitT.phi = 1.05; orbit.radius = orbitT.radius = 7.4;
+  orbit.theta = orbitT.theta = -0.5; orbit.phi = orbitT.phi = 1.05; orbit.radius = orbitT.radius = 7.4; orbit.lift = orbitT.lift = 0;
 
   // 첫 카메라 세팅
   computeDesiredCamera();
@@ -3723,7 +3920,7 @@ async function init() {
         barMode: barModeCache,
         playerPos: { x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), ry: +player.ry.toFixed(2) },
         cameraPos: { x: +camState.pos.x.toFixed(2), y: +camState.pos.y.toFixed(2), z: +camState.pos.z.toFixed(2) },
-        orbit: { theta: +orbit.theta.toFixed(3), phi: +orbit.phi.toFixed(3), radius: +orbit.radius.toFixed(2) },
+        orbit: { theta: +orbit.theta.toFixed(3), phi: +orbit.phi.toFixed(3), radius: +orbit.radius.toFixed(2), lift: +orbit.lift.toFixed(2) },
         rhythm: { isFocus: info.isFocus, remain: Math.round(info.remain) },
         friends: friends.map((f) => ({ type: f.doll.id, state: f.state, booth: f.booth, cushion: f.cushion, x: +f.pos.x.toFixed(2), z: +f.pos.z.toFixed(2) })),
         occludedCount,
@@ -3734,8 +3931,8 @@ async function init() {
         webglInfo: renderer.info.render,
       };
     },
-    setCamera(theta, phi, radius) { orbitT.theta = orbit.theta = theta; orbitT.phi = orbit.phi = phi; if (radius) orbitT.radius = orbit.radius = radius; },
-    orbitTo(theta, phi, radius) { if (theta !== undefined) orbitT.theta = theta; if (phi !== undefined) orbitT.phi = phi; if (radius !== undefined) orbitT.radius = radius; },
+    setCamera(theta, phi, radius, lift) { orbitT.theta = orbit.theta = theta; orbitT.phi = orbit.phi = phi; if (radius) orbitT.radius = orbit.radius = radius; if (lift !== undefined) orbitT.lift = orbit.lift = lift; },
+    orbitTo(theta, phi, radius, lift) { if (theta !== undefined) orbitT.theta = theta; if (phi !== undefined) orbitT.phi = phi; if (radius !== undefined) orbitT.radius = radius; if (lift !== undefined) orbitT.lift = lift; },
     teleport(x, z, ry) { player.pos.set(x, 0, z); player.path = []; player.pending = null; if (ry !== undefined) { player.ry = player.targetRy = ry; } resolveCollisions(player.pos); },
     setRhythmOffset(sec) { rhythmOffset.sec = sec; lastRhythmFocus = rhythmInfo().isFocus; syncFriendsToRhythm(true); updateLampStates(); tickRhythm(); },
     snapCamera() { computeDesiredCamera(); camState.pos.copy(camState.desiredPos); camState.look.copy(camState.desiredLook); camera.position.copy(camState.pos); camera.lookAt(camState.look); },
@@ -3745,6 +3942,7 @@ async function init() {
       return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight, visible: v.z < 1 };
     },
     sceneCount() { return scene.children.length; },
+    skyPng(kind) { return skyCanvas(kind).toDataURL('image/jpeg', 0.82); },
     sceneChildInfo(i) {
       const o = scene.children[i];
       return { i, type: o.type, geo: o.geometry ? o.geometry.type : '', pos: o.position.toArray().map((v) => +v.toFixed(2)), scale: o.scale.toArray().map((v) => +v.toFixed(2)), children: o.children.length, mat: o.material ? o.material.type : '', col: o.material && o.material.color ? o.material.color.getHexString() : null, op: o.material ? o.material.opacity : null, vis: o.visible };
@@ -3839,6 +4037,11 @@ async function init() {
         timeState: timeState.cur ? { hemiInt: timeState.cur.hemiInt, dirInt: timeState.cur.dirInt, amb: timeState.cur.amb, lamp: timeState.cur.lamp, lightsOp: timeState.cur.lightsOp, bg: timeState.cur.bg.getHexString() } : null,
         timeTarget: timeState.target ? { hemiInt: timeState.target.hemiInt, dirInt: timeState.target.dirInt, amb: timeState.target.amb } : null,
         effTime: effectiveTime(), timeMode: state.timeMode,
+        skylight: world.skylight ? {
+          glassOp: +world.skylight.glassMat.opacity.toFixed(3),
+          sky: { day: +world.skylight.skyMats.day.opacity.toFixed(3), sunset: +world.skylight.skyMats.sunset.opacity.toFixed(3), night: +world.skylight.skyMats.night.opacity.toFixed(3) },
+          glassVisible: world.skylight.glass.visible,
+        } : null,
         backdrop: Object.assign({}, backdropUV, { meshes: world.backdropMats.length }),
         floor: { color: floorMesh.material.color.getHexString(), hasMap: !!floorMesh.material.map, mapIsImage: floorMesh.material.map ? !!floorMesh.material.map.image : null, opacity: floorMesh.material.opacity, transparent: floorMesh.material.transparent },
         occFaded: occluders.filter((o) => o.fade < 0.9).map((o) => ({ fade: +o.fade.toFixed(2), mats: o.mats.length })),
