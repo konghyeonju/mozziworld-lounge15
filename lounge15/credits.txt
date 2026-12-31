@@ -12,6 +12,9 @@
   https://commons.wikimedia.org/wiki/File:Matterhorn_sunset_2016_(Unsplash).jpg
 - assets/windows/newyork.jpg    "Lower Manhattan from Jersey City September 2020 panorama" — CC BY-SA 4.0
   https://commons.wikimedia.org/wiki/File:Lower_Manhattan_from_Jersey_City_September_2020_panorama.jpg
+- assets/windows/paris_night_pano.jpg  "Paris Night (banner esvoy)" (Benh LIEU SONG) — CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Paris_Night_(banner_esvoy).jpg
+  (파리 밤 모드 전용 — 금빛 조명 에펠탑. 원본을 낮 paris_pano.jpg 와 같은 탑 위치·구도로 크롭·축소·압축)
 사진은 창밖 배경용으로 크롭·축소·압축해 사용했습니다.
 
 음악 (assets/audio)
