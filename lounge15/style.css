@@ -102,11 +102,13 @@ input{font-family:var(--font)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 /* ---------- joystick ---------- */
-#joystick{position:fixed;z-index:26;left:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 72px);width:116px;height:116px;
+#joystick{position:fixed;z-index:26;right:16px;left:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 72px);width:116px;height:116px;
   border-radius:50%;touch-action:none;transition:opacity .2s ease;background:radial-gradient(circle at 50% 45%,rgba(44,34,27,.28),rgba(44,34,27,.42));
   border:1.5px solid rgba(250,247,242,.7);box-shadow:0 8px 24px rgba(20,12,6,.28),inset 0 0 0 8px rgba(250,247,242,.10);
   backdrop-filter:blur(7px)}
 #joystick.off{opacity:0;pointer-events:none}
+/* 힐링 서클 위(하단 바 두 줄)일 때는 오른쪽 조이스틱을 바 위로 올려 겹치지 않게 한다 */
+body.bar-tall #joystick{bottom:calc(env(safe-area-inset-bottom,0px) + 130px)}
 #joystick .joy-ring{position:absolute;inset:0;border-radius:50%}
 #joyKnob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;
   background:radial-gradient(circle at 38% 32%,#FFFDF9,var(--cream2));box-shadow:0 4px 12px rgba(20,12,6,.32),0 0 0 1px rgba(44,34,27,.08);

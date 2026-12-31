@@ -504,6 +504,7 @@ function bindSettings() {
     state.windowId = b.getAttribute('data-win');
     save('window', state.windowId);
     applyWindowBackdrop();
+    ensureNightOverlay();
     renderSettings();
     showToast('창밖 배경: ' + WINDOWS.find((w) => w.id === state.windowId).label);
   });
@@ -610,6 +611,8 @@ function renderBottombar() {
     $('#joystick').classList.add('off');
   }
   barModeCache = mode;
+  // 힐링 서클 위에서는 하단 바가 두 줄로 높아지므로 오른쪽 조이스틱을 그 위로 올린다
+  document.body.classList.toggle('bar-tall', mode === 'nearCircle');
   layoutMiniPlayer();
 }
 
@@ -1091,8 +1094,9 @@ function buildSkylight() {
 const world = {
   backdropMats: [],     // per bay {mat, lightsMat}
   windowBaseTex: {},    // id -> {tex, aspect}
-  windowNightTex: {},   // id -> 밤 전용 파노라마 {tex} (파리: 금빛 조명 에펠탑)
-  parisNight: null,     // 파리 밤 조명 오버레이 {mesh, mat, cur, spark, sparkMat}
+  windowNightTex: {},   // id -> 밤 전용 파노라마 {tex} (창밖 배경 5곳 모두)
+  windowNights: {},     // id -> 밤 조명 오버레이 {mesh, mat, tex, cur, spark?, sparkMat?}
+  parisNight: null,     // (하위 호환) 파리 밤 조명 오버레이 참조 = windowNights.paris
   windowTex: {},        // id -> THREE.Texture
   boardGroup: null, boardHit: null,
   musicGroup: null, musicHit: null,
@@ -1239,45 +1243,9 @@ function buildWorld() {
     lightsMesh.renderOrder = 2;
     scene.add(lightsMesh);
     world.backdropMats.push({ mat: bgMat, lightsMat, mesh: bgMesh, lightsMesh });
-    /* 파리: 밤 모드에서만 켜지는 '금빛 조명 에펠탑' 밤 파노라마.
-     * 낮·노을의 paris_pano.jpg 와 같은 원호·같은 구도(에펠탑 x 0.38, 탑 꼭대기 y 0.253)로 맞춰
-     * 밤으로 바꾸면 같은 자리에서 금빛 에펠탑이 부드럽게 밝아진다. */
-    const nightRec = world.windowNightTex && world.windowNightTex.paris;
-    if (nightRec) {
-      const nMat = new THREE.MeshBasicMaterial({ map: nightRec.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-      const nMesh = new THREE.Mesh(backdropArcGeometry(BACKDROP.radius - 0.10, BACKDROP.halfAngle, BACKDROP.y0, BACKDROP.y1, BACKDROP.segs), nMat);
-      nMesh.position.set(0, 0, BACKDROP.cz);
-      nMesh.frustumCulled = false;
-      nMesh.visible = false;
-      nMesh.renderOrder = 0;
-      scene.add(nMesh);
-      // 에펠탑 실루엣을 따라 아주 은은하게 반짝이는 금빛 불빛 입자 (밤에만)
-      const sPos = [];
-      const uT = 0.3796, sR = BACKDROP.radius - 0.28;
-      let sd = 20261231;
-      const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
-      for (let i = 0; i < 40; i++) {
-        const t = i / 39;
-        const yT = 3.15 + t * 3.95;                     // 탑 아래(3.15m) ~ 꼭대기(7.10m)
-        const spread = (1 - t) * 0.036 + 0.005;          // 꼭대기로 갈수록 좁아지는 탑 실루엣
-        const uu = uT + (rnd() - 0.5) * 2 * spread;
-        const th = -BACKDROP.halfAngle + uu * 2 * BACKDROP.halfAngle;
-        sPos.push(Math.sin(th) * sR, yT + (rnd() - 0.5) * 0.06, -Math.cos(th) * sR + BACKDROP.cz);
-      }
-      const sGeo = new THREE.BufferGeometry();
-      sGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
-      // 부드러운 원형 글로우 스프라이트(캔버스) — 각진 점이 아니라 은은한 금빛 반짝임
-      const sCv = makeCanvas(64, 64), sg = sCv.getContext('2d');
-      const srg = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
-      srg.addColorStop(0, 'rgba(255,250,220,1)'); srg.addColorStop(0.3, 'rgba(255,232,150,0.8)'); srg.addColorStop(1, 'rgba(255,220,120,0)');
-      sg.fillStyle = srg; sg.fillRect(0, 0, 64, 64);
-      const sTex = new THREE.CanvasTexture(sCv); sTex.encoding = THREE.sRGBEncoding;
-      const sMat = new THREE.PointsMaterial({ map: sTex, color: 0xFFF0C0, size: 0.24, sizeAttenuation: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-      const sPts = new THREE.Points(sGeo, sMat);
-      sPts.frustumCulled = false; sPts.visible = false; sPts.renderOrder = 3;
-      scene.add(sPts);
-      world.parisNight = { mesh: nMesh, mat: nMat, tex: nightRec, cur: 0, spark: sPts, sparkMat: sMat };
-    }
+    /* 창밖 배경: 밤 모드에서만 켜지는 '야경 조명' 밤 파노라마.
+     * 낮·노을 파노라마와 같은 원호·같은 구도(2400×1088)로 맞춰 밤으로 바꾸면 같은 자리에서 야경이 부드럽게 밝아진다.
+     * 오버레이 생성·정리는 ensureNightOverlay() 가 지금 배경 하나만 골라 맡는다 (모바일 GPU 메모리·로딩 절약). */
   }
 
   /* ---- 동/서 벽 & 2층 갤러리 & 책장 ---- */
@@ -3571,14 +3539,15 @@ function applyTimeToScene() {
     b.mat.color.copy(c.backTint);
     b.lightsMat.opacity = c.lightsOp;
   }
-  // 파리 밤: 금빛 조명 에펠탑 파노라마를 교차 페이드로 덮고, 위에 겹치던 밤 불빛 보케는 살짝 줄인다
-  const pn = world.parisNight;
-  if (pn) {
-    pn.mat.opacity = pn.cur;
-    pn.mesh.visible = pn.cur > 0.003;
-    if (pn.spark) { pn.spark.visible = pn.cur > 0.003; pn.sparkMat.opacity = pn.cur * 0.55; }
-    if (world.backdropMats[0]) world.backdropMats[0].lightsMat.opacity = c.lightsOp * (1 - 0.8 * pn.cur);
+  // 밤: 지금 창밖 배경의 야경 파노라마를 교차 페이드로 덮고, 위에 겹치던 밤 불빛 보케는 살짝 줄인다
+  for (const id in world.windowNights) {
+    const n = world.windowNights[id];
+    n.mat.opacity = n.cur;
+    n.mesh.visible = n.cur > 0.003;
+    if (n.spark) { n.spark.visible = n.cur > 0.003; n.sparkMat.opacity = n.cur * 0.55; }
   }
+  const curNight = world.windowNights[state.windowId];
+  if (curNight && world.backdropMats[0]) world.backdropMats[0].lightsMat.opacity = c.lightsOp * (1 - 0.8 * curNight.cur);
   for (const pm of world.pendants) pm.emissiveIntensity = c.pendant;
   world.timeLamp = c.lamp;
   // 유리 천장 스카이라이트: 유리 광택 + 하늘 돔(낮·노을·밤) 교차 페이드
@@ -3601,17 +3570,102 @@ function updateTimeLerp(dt) {
   for (const key of ['hemiSky', 'hemiGround', 'dir', 'bg', 'backTint']) {
     if (!c[key].equals(t[key])) { c[key].lerp(t[key], k); changed = true; }
   }
-  // 파리 밤 조명 파노라마 교차 페이드
-  const pn = world.parisNight;
-  if (pn) {
-    const want = (state.windowId === 'paris' && effectiveTime() === 'night') ? 1 : 0;
-    if (Math.abs(pn.cur - want) > 0.001) {
-      pn.cur = lerp(pn.cur, want, k);
-      if (Math.abs(pn.cur - want) < 0.004) pn.cur = want;
+  // 현재 창밖 배경의 야경 파노라마 교차 페이드 (나머지 배경은 0으로)
+  for (const id in world.windowNights) {
+    const n = world.windowNights[id];
+    const want = (state.windowId === id && effectiveTime() === 'night') ? 1 : 0;
+    if (Math.abs(n.cur - want) > 0.001) {
+      n.cur = lerp(n.cur, want, k);
+      if (Math.abs(n.cur - want) < 0.004) n.cur = want;
       changed = true;
     }
   }
   if (changed) applyTimeToScene();
+}
+
+/* ---- 밤 야경 오버레이 (지금 고른 창밖 배경 것 하나만 유지) ----
+ * 낮·노을 사진 위에 같은 원호·같은 비율(2400×1088)의 야경 파노라마를 겹쳐 두고
+ * 밤이 되면 교차 페이드로 밝힌다. 배경을 바꾸면 이전 배경의 야경 텍스처는 정리한다.
+ * 야경 사진이 없으면 조용히 건너뛰고 낮 사진을 그대로 쓴다. */
+const nightOverlay = { id: null, failed: {} };
+function buildNightOverlay(id, rec) {
+  const nMat = new THREE.MeshBasicMaterial({ map: rec.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const nMesh = new THREE.Mesh(backdropArcGeometry(BACKDROP.radius - 0.10, BACKDROP.halfAngle, BACKDROP.y0, BACKDROP.y1, BACKDROP.segs), nMat);
+  nMesh.position.set(0, 0, BACKDROP.cz);
+  nMesh.frustumCulled = false;
+  nMesh.visible = false;
+  nMesh.renderOrder = 0;
+  scene.add(nMesh);
+  const nRec = { mesh: nMesh, mat: nMat, tex: rec, cur: 0 };
+  if (id === 'paris') {
+    // 파리: 에펠탑 실루엣을 따라 아주 은은하게 반짝이는 금빛 불빛 입자 (밤에만)
+    const sPos = [];
+    const uT = 0.3796, sR = BACKDROP.radius - 0.28;
+    let sd = 20261231;
+    const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
+    for (let i = 0; i < 40; i++) {
+      const t = i / 39;
+      const yT = 3.15 + t * 3.95;                     // 탑 아래(3.15m) ~ 꼭대기(7.10m)
+      const spread = (1 - t) * 0.036 + 0.005;          // 꼭대기로 갈수록 좁아지는 탑 실루엣
+      const uu = uT + (rnd() - 0.5) * 2 * spread;
+      const th = -BACKDROP.halfAngle + uu * 2 * BACKDROP.halfAngle;
+      sPos.push(Math.sin(th) * sR, yT + (rnd() - 0.5) * 0.06, -Math.cos(th) * sR + BACKDROP.cz);
+    }
+    const sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+    // 부드러운 원형 글로우 스프라이트(캔버스) — 각진 점이 아니라 은은한 금빛 반짝임
+    const sCv = makeCanvas(64, 64), sg = sCv.getContext('2d');
+    const srg = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    srg.addColorStop(0, 'rgba(255,250,220,1)'); srg.addColorStop(0.3, 'rgba(255,232,150,0.8)'); srg.addColorStop(0.6, 'rgba(255,220,120,0)');
+    sg.fillStyle = srg; sg.fillRect(0, 0, 64, 64);
+    const sTex = new THREE.CanvasTexture(sCv); sTex.encoding = THREE.sRGBEncoding;
+    const sMat = new THREE.PointsMaterial({ map: sTex, color: 0xFFF0C0, size: 0.24, sizeAttenuation: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sPts = new THREE.Points(sGeo, sMat);
+    sPts.frustumCulled = false; sPts.visible = false; sPts.renderOrder = 3;
+    scene.add(sPts);
+    nRec.spark = sPts; nRec.sparkMat = sMat;
+    world.parisNight = nRec;
+  }
+  world.windowNights[id] = nRec;
+  // 야경 파노라마는 낮 사진과 같은 비율(2400×1088)이라 UV 를 1:1 로 맞춘다
+  const nt = rec.tex;
+  nt.wrapS = nt.wrapT = THREE.ClampToEdgeWrapping;
+  nt.repeat.set(1, 1); nt.offset.set(0, 0);
+  nt.encoding = THREE.sRGBEncoding; nt.anisotropy = MAX_ANISO;
+  nt.minFilter = THREE.LinearMipmapLinearFilter; nt.magFilter = THREE.LinearFilter; nt.generateMipmaps = true;
+  nt.needsUpdate = true;
+  return nRec;
+}
+function disposeNightOverlay(id) {
+  const n = world.windowNights[id];
+  if (!n) return;
+  scene.remove(n.mesh);
+  n.mat.dispose();
+  if (n.tex && n.tex.tex) n.tex.tex.dispose();
+  if (n.spark) {
+    scene.remove(n.spark);
+    if (n.spark.geometry) n.spark.geometry.dispose();
+    if (n.sparkMat) { if (n.sparkMat.map) n.sparkMat.map.dispose(); n.sparkMat.dispose(); }
+  }
+  delete world.windowNights[id];
+  delete world.windowNightTex[id];
+  if (world.parisNight === n) world.parisNight = null;
+}
+function ensureNightOverlay() {
+  const id = state.windowId;
+  if (nightOverlay.id === id && (world.windowNights[id] || nightOverlay.failed[id])) return Promise.resolve(world.windowNights[id] || null);
+  for (const k of Object.keys(world.windowNights)) disposeNightOverlay(k);
+  for (const k of Object.keys(world.windowNightTex)) { if (world.windowNightTex[k] && world.windowNightTex[k].tex) world.windowNightTex[k].tex.dispose(); delete world.windowNightTex[k]; }
+  nightOverlay.id = id;
+  if (nightOverlay.failed[id]) return Promise.resolve(null);
+  return loadImageTexture('assets/windows/' + id + '_night_pano.jpg').then((r) => {
+    if (state.windowId !== id) { if (r && r.tex) r.tex.dispose(); return null; }   // 그새 다른 배경으로 바뀜
+    if (!r) { nightOverlay.failed[id] = true; return null; }                        // 야경 사진 없음 → 낮 사진 그대로
+    world.windowNightTex[id] = r;
+    const n = buildNightOverlay(id, r);
+    applyTimeToScene();
+    return n;
+  });
 }
 
 /* ---- 창밖 배경 적용 ----
@@ -3650,16 +3704,16 @@ function applyWindowBackdrop() {
   t.needsUpdate = true;
   if (b.mat.map && b.mat.map !== t) b.mat.map.dispose();
   b.mat.map = t; b.mat.needsUpdate = true;
-  // 파리 밤 파노라마는 낮 사진과 같은 비율(2400×1088)이라 UV 를 1:1 로 맞춘다
-  const pn = world.parisNight;
-  if (pn) {
-    const nt = pn.tex.tex;
+  // 밤 야경 파노라마는 낮 사진과 같은 비율(2400×1088)이라 UV 를 1:1 로 맞춘다
+  for (const id in world.windowNights) {
+    const n = world.windowNights[id];
+    const nt = n.tex.tex;
     nt.wrapS = nt.wrapT = THREE.ClampToEdgeWrapping;
     nt.repeat.set(1, 1); nt.offset.set(0, 0);
     nt.encoding = THREE.sRGBEncoding; nt.anisotropy = MAX_ANISO;
     nt.minFilter = THREE.LinearMipmapLinearFilter; nt.magFilter = THREE.LinearFilter; nt.generateMipmaps = true;
     nt.needsUpdate = true;
-    if (state.windowId !== 'paris') { pn.cur = 0; pn.mat.opacity = 0; pn.mesh.visible = false; if (pn.spark) pn.spark.visible = false; }
+    if (state.windowId !== id) { n.cur = 0; n.mat.opacity = 0; n.mesh.visible = false; if (n.spark) n.spark.visible = false; }
   }
   // 밤 불빛 오버레이도 같은 원호 위에 한 장으로 펼친다 (조각·이음새 없음)
   const lt = lightsBaseTex();
@@ -3932,15 +3986,14 @@ async function init() {
   const winLoad = WINDOWS.map((w) => loadImageTexture('assets/windows/' + w.id + '_pano.jpg').then((r) => r || loadImageTexture('assets/windows/' + w.id + '.jpg')));
   let done = 0;
   winLoad.forEach((p) => p.then((res) => { done++; bump(0.2 + 0.45 * (done / 5)); if (res) world.windowBaseTex[res.id || ''] = res; }));
-  const nightLoad = loadImageTexture('assets/windows/paris_night_pano.jpg').then((r) => { if (r) world.windowNightTex.paris = r; return r; });
   const results = await Promise.all(winLoad);
   WINDOWS.forEach((w, i) => { if (results[i]) world.windowBaseTex[w.id] = results[i]; });
-  await nightLoad;   // 파리 밤 조명 파노라마 (없으면 조용히 건너뛰고 낮 사진을 그대로 쓴다)
   bump(0.68);
 
   buildWorld();
   bump(0.82);
   setupContextRecovery();
+  await ensureNightOverlay();   // 지금 배경의 밤 야경 파노라마 (없으면 조용히 건너뛰고 낮 사진을 그대로 쓴다)
   applyWindowBackdrop();
   applyTimeTarget(true);
   drawPostit();
@@ -3977,7 +4030,7 @@ async function init() {
     $('#loader').classList.add('fade');
     setTimeout(() => $('#loader').classList.add('hidden'), 500);
     if (state.seat === null) {
-      showToast('바닥을 탭하거나 왼쪽 조이스틱으로 걸어 보세요 · 빈 창가 자리에 앉을 수 있어요', 4200);
+      showToast('바닥을 탭하거나 오른쪽 조이스틱으로 걸어 보세요 · 빈 창가 자리에 앉을 수 있어요', 4200);
     } else {
       showToast(`다시 오셨네요! 창가 ${state.seat + 1}번 내 자리를 저장해 두었어요`, 3600);
     }
@@ -4128,6 +4181,8 @@ async function init() {
         } : null,
         backdrop: Object.assign({}, backdropUV, { meshes: world.backdropMats.length }),
         parisNight: world.parisNight ? { cur: +world.parisNight.cur.toFixed(3), opacity: +world.parisNight.mat.opacity.toFixed(3), visible: world.parisNight.mesh.visible, spark: !!(world.parisNight.spark && world.parisNight.spark.visible) } : null,
+        windowNights: Object.keys(world.windowNights).reduce((acc, id) => { const n = world.windowNights[id]; acc[id] = { cur: +n.cur.toFixed(3), opacity: +n.mat.opacity.toFixed(3), visible: n.mesh.visible, hasNight: true }; return acc; }, {}),
+        nightLoaded: Object.keys(world.windowNightTex),
         floor: { color: floorMesh.material.color.getHexString(), hasMap: !!floorMesh.material.map, mapIsImage: floorMesh.material.map ? !!floorMesh.material.map.image : null, opacity: floorMesh.material.opacity, transparent: floorMesh.material.transparent },
         occFaded: occluders.filter((o) => o.fade < 0.9).map((o) => ({ fade: +o.fade.toFixed(2), mats: o.mats.length })),
         memory: renderer.info.memory, programs: renderer.info.programs ? renderer.info.programs.length : null,

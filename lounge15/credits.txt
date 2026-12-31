@@ -15,6 +15,18 @@
 - assets/windows/paris_night_pano.jpg  "Paris Night (banner esvoy)" (Benh LIEU SONG) — CC BY-SA 4.0
   https://commons.wikimedia.org/wiki/File:Paris_Night_(banner_esvoy).jpg
   (파리 밤 모드 전용 — 금빛 조명 에펠탑. 원본을 낮 paris_pano.jpg 와 같은 탑 위치·구도로 크롭·축소·압축)
+- assets/windows/santorini_night_pano.jpg  "1002 Panoramic view of Oia at night in Santorini Photo by Giles Laurent" (Giles Laurent) — CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:1002_Panoramic_view_of_Oia_at_night_in_Santorini_Photo_by_Giles_Laurent.jpg
+  (산토리니 밤 모드 전용 — 노을 지는 하늘과 조명 켜진 오이아 마을. 낮 santorini_pano.jpg 와 같은 돔 위치(왼쪽 돔 x 0.39)로 크롭·축소·압축)
+- assets/windows/kyoto_night_pano.jpg      "Kiyomizu-dera autumn night" (lumoplank) — CC0
+  https://commons.wikimedia.org/wiki/File:Kiyomizu-dera_autumn_night.jpg
+  (교토 밤 모드 전용 — 청수사 야간 조명과 단풍·교토 시내 불빛. 원본을 낮 kyoto_pano.jpg 와 같은 건물 위치로 크롭·축소·압축)
+- assets/windows/alps_night_pano.jpg       "CH.VS.Zermatt 2019-12-27 Mount-Matterhorn 7227 16x9-R 10K" (Roy Egloff) — CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:CH.VS.Zermatt_2019-12-27_Mount-Matterhorn_7227_16x9-R_10K.jpg
+  (알프스 밤 모드 전용 — 블루아워 눈 덮인 체르마트 마을과 마터호른. 원본을 2400×1088 파노라마로 크롭·축소·압축)
+- assets/windows/newyork_night_pano.jpg    "Lower Manhattan night skyline 20261003 – 1" (VynedJ) — CC BY 4.0
+  https://commons.wikimedia.org/wiki/File:Lower_Manhattan_night_skyline_20261003_–_1.jpg
+  (뉴욕 밤 모드 전용 — 원 월드 트레이드 센터가 빛나는 로어 맨해튼 야경. 낮 newyork_pano.jpg 와 같은 타워 위치(x 0.38)로 크롭·축소·압축)
 사진은 창밖 배경용으로 크롭·축소·압축해 사용했습니다.
 
 음악 (assets/audio)
