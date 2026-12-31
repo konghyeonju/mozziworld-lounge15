@@ -656,6 +656,30 @@ const BOUNDS = { minX: -8.7, maxX: 8.7, minZ: -10.3, maxZ: 14.4 };
 /* ---- 월드 좌표 ---- */
 const ROOM = { halfX: 13, zN: -13, zS: 15.5, H: 9 };
 const BOOTH_X = [-9, -6, -3, 0, 3, 6, 9];
+/* ---- 창밖 파노라마 원호 ----
+ * 방 중심(0, 1.25)을 축으로 반지름 19.75, 각도 ±43.5°의 원통 원호 한 장이
+ * 북쪽 창벽 뒤를 감싼다. 방 안 어디서 회전해도, 어느 창가에 앉아도 원호 끝이 보이지 않는다. */
+const BACKDROP = { radius: 19.75, cz: 1.25, halfAngle: 43.5 * Math.PI / 180, y0: -3.0, y1: 10.6, segs: 72 };
+function backdropArcGeometry(radius, halfAngle, y0, y1, segs) {
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const th = -halfAngle + t * 2 * halfAngle;
+    const x = Math.sin(th) * radius, z = -Math.cos(th) * radius;
+    pos.push(x, y0, z, x, y1, z);
+    uv.push(t, 0, t, 1);
+  }
+  for (let i = 0; i < segs; i++) {
+    const a = i * 2;
+    idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 const SEAT_Z = -10.86;
 const SEAT_Y = 0.54;
 const CIRCLE = { x: 0, z: 0.5, r: 4.0, cushionR: 2.7 };
@@ -732,19 +756,36 @@ function kongCanvas() {
   }
   return c;
 }
+/* ---- 밤 창밖 불빛 오버레이 (한 장의 캔버스가 파노라마 원호 전체에 그대로 펼쳐진다) ----
+ * 창 아래(책상 바로 위)에서 은은하게 번지는 따뜻한 도시 빛무리와 작은 보케만 남긴다.
+ * 조각·이음새 없이 한 장이므로 밤으로 바꿔도 줄무늬나 블록이 생기지 않는다. */
 function nightLightsCanvas() {
-  const c = makeCanvas(1024, 512), g = c.getContext('2d');
-  g.clearRect(0, 0, 1024, 512);
-  for (let i = 0; i < 210; i++) {
-    const x = Math.random() * 1024;
-    const y = 512 * (0.42 + Math.random() * 0.5);
-    const r = 1.2 + Math.random() * 2.8;
-    const col = Math.random() < 0.82 ? [255, 210, 130] : [200, 222, 255];
-    const grd = g.createRadialGradient(x, y, 0, x, y, r * 4);
-    grd.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},0.95)`);
-    grd.addColorStop(0.35, `rgba(${col[0]},${col[1]},${col[2]},0.35)`);
-    grd.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`);
-    g.fillStyle = grd; g.beginPath(); g.arc(x, y, r * 4, 0, 6.3); g.fill();
+  const W2 = 2048, H2 = 928;
+  const c = makeCanvas(W2, H2), g = c.getContext('2d');
+  g.clearRect(0, 0, W2, H2);
+  // 아래에서 위로 사라지는 따뜻한 빛무리 (화면에 보이는 창 아래 구간 v≈0.31~0.55)
+  const grd = g.createLinearGradient(0, H2, 0, H2 * 0.40);
+  grd.addColorStop(0.0, 'rgba(255,186,108,0.34)');
+  grd.addColorStop(0.36, 'rgba(255,176,104,0.24)');
+  grd.addColorStop(0.62, 'rgba(255,166,98,0.12)');
+  grd.addColorStop(1.0, 'rgba(255,156,94,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, W2, H2);
+  // 부드러운 불빛 보케 (아래쪽에 촘촘히)
+  let seed = 20261231;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (let i = 0; i < 130; i++) {
+    const x = rnd() * W2;
+    const v = 0.29 + rnd() * rnd() * 0.30;
+    const y = H2 * (1 - v);
+    const r = 1.4 + rnd() * rnd() * 5.0;
+    const warm = rnd() < 0.86;
+    const col = warm ? '255,206,140' : '205,224,255';
+    const a = 0.09 + rnd() * 0.26;
+    const rg = g.createRadialGradient(x, y, 0, x, y, r * 3.4);
+    rg.addColorStop(0, `rgba(${col},${a})`);
+    rg.addColorStop(0.45, `rgba(${col},${(a * 0.42).toFixed(3)})`);
+    rg.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = rg; g.beginPath(); g.arc(x, y, r * 3.4, 0, Math.PI * 2); g.fill();
   }
   return c;
 }
@@ -1011,17 +1052,19 @@ function buildWorld() {
       spoke.rotation.z = ang - Math.PI / 2; scene.add(spoke);
     }
   }
-  // 창밖 배경 (베이마다 슬라이스)
-  for (let i = 0; i < 7; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 9.8), mat);
-    plane.position.set(BOOTH_X[i], 4.9, -15.4);
-    scene.add(plane);
-    const lightsMat = new THREE.MeshBasicMaterial({ map: lightsBaseTex(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-    const lp = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 9.8), lightsMat);
-    lp.position.set(BOOTH_X[i] * 1.0, 4.9, -15.25);
-    scene.add(lp);
-    world.backdropMats.push({ mat, lightsMat, holder: lp });
+  // 창밖 배경 — 베이 7개로 자르지 않은 하나의 이음새 없는 원통형 파노라마
+  {
+    const bgMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    const bgMesh = new THREE.Mesh(backdropArcGeometry(BACKDROP.radius, BACKDROP.halfAngle, BACKDROP.y0, BACKDROP.y1, BACKDROP.segs), bgMat);
+    bgMesh.position.set(0, 0, BACKDROP.cz);
+    bgMesh.frustumCulled = false;
+    scene.add(bgMesh);
+    const lightsMat = new THREE.MeshBasicMaterial({ map: lightsBaseTex(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const lightsMesh = new THREE.Mesh(backdropArcGeometry(BACKDROP.radius - 0.15, BACKDROP.halfAngle, BACKDROP.y0, BACKDROP.y1, BACKDROP.segs), lightsMat);
+    lightsMesh.position.set(0, 0, BACKDROP.cz);
+    lightsMesh.frustumCulled = false;
+    scene.add(lightsMesh);
+    world.backdropMats.push({ mat: bgMat, lightsMat, mesh: bgMesh, lightsMesh });
   }
 
   /* ---- 동/서 벽 & 2층 갤러리 & 책장 ---- */
@@ -3308,34 +3351,49 @@ function updateTimeLerp(dt) {
   if (changed) applyTimeToScene();
 }
 
-/* ---- 창밖 배경 적용 ---- */
+/* ---- 창밖 배경 적용 ----
+ * 파노라마 한 장을 원호 전체에 펼친다. 사진 비율이 원호 비율과 달라도
+ * 늘어나거나 가장자리가 번지지 않도록 cover 프레이밍으로 repeat/offset 을 계산하고
+ * 0 <= ox, 0 <= oy, ox + rx <= 1, oy + ry <= 1 을 항상 지킨다. */
+let backdropUV = { rx: 1, ry: 1, ox: 0, oy: 0, planeAspect: 0, imgAspect: 0 };
 function applyWindowBackdrop() {
   const base = world.windowBaseTex[state.windowId];
-  if (!base) return;
-  const VIEW_OFFSET = { paris: 0.26, kyoto: 0.26, santorini: 0.26, alps: 0.26, newyork: 0.17 };
-  const planeAspect = 5.6 / 9.8;
-  const ry = 0.9, oy = VIEW_OFFSET[state.windowId] !== undefined ? VIEW_OFFSET[state.windowId] : 0.22;
-  const rx = planeAspect * ry * (base.h / base.w);
-  const step = (1 - rx) / 6;
-  world.backdropMats.forEach((b, i) => {
-    const t = base.tex.clone();
-    t.needsUpdate = true;
-    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-    t.repeat.set(rx, ry);
-    t.offset.set(i * step, oy);
-    t.encoding = THREE.sRGBEncoding;
-    t.anisotropy = MAX_ANISO;
-    if (b.mat.map && b.mat.map !== base.tex) b.mat.map.dispose();
-    b.mat.map = t; b.mat.needsUpdate = true;
-    // 야경 불빛 오버레이도 같은 슬라이스
-    const lt = lightsBaseTex().clone();
-    lt.needsUpdate = true;
-    lt.wrapS = lt.wrapT = THREE.ClampToEdgeWrapping;
-    lt.repeat.set(rx, ry);
-    lt.offset.set(i * step, oy);
-    lt.encoding = THREE.sRGBEncoding;
-    b.lightsMat.map = lt; b.lightsMat.needsUpdate = true;
-  });
+  if (!base || !world.backdropMats.length) return;
+  const b = world.backdropMats[0];
+  const arcLen = BACKDROP.radius * BACKDROP.halfAngle * 2;
+  const planeAspect = arcLen / (BACKDROP.y1 - BACKDROP.y0);
+  const imgAspect = base.w / base.h;
+  let rx = 1, ry = 1, ox = 0, oy = 0;
+  if (imgAspect > planeAspect) {
+    // 사진이 더 넓다 → 높이에 맞추고 좌우를 크롭
+    rx = planeAspect / imgAspect; ry = 1;
+    const fx = base.focusX !== undefined ? base.focusX : 0.5;
+    ox = clamp(fx - rx / 2, 0, 1 - rx);
+  } else {
+    // 사진이 더 세로로 길다 → 너비에 맞추고 위아래를 크롭
+    ry = imgAspect / planeAspect; rx = 1;
+    const fy = base.focusY !== undefined ? base.focusY : 0.5;
+    oy = clamp(fy - ry / 2, 0, 1 - ry);
+  }
+  const t = base.tex;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.repeat.set(rx, ry);
+  t.offset.set(ox, oy);
+  t.encoding = THREE.sRGBEncoding;
+  t.anisotropy = MAX_ANISO;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  if (b.mat.map && b.mat.map !== t) b.mat.map.dispose();
+  b.mat.map = t; b.mat.needsUpdate = true;
+  // 밤 불빛 오버레이도 같은 원호 위에 한 장으로 펼친다 (조각·이음새 없음)
+  const lt = lightsBaseTex();
+  lt.wrapS = lt.wrapT = THREE.ClampToEdgeWrapping;
+  lt.repeat.set(1, 1); lt.offset.set(0, 0);
+  lt.encoding = THREE.sRGBEncoding;
+  b.lightsMat.map = lt; b.lightsMat.needsUpdate = true;
+  backdropUV = { rx: +rx.toFixed(6), ry: +ry.toFixed(6), ox: +ox.toFixed(6), oy: +oy.toFixed(6), planeAspect: +planeAspect.toFixed(4), imgAspect: +imgAspect.toFixed(4), w: base.w, h: base.h };
 }
 
 /* ------------------------------------------------------------------ *
@@ -3591,8 +3649,8 @@ async function init() {
   initMaterials();
   bump(0.2);
 
-  // 창밖 사진 5장 로드
-  const winLoad = WINDOWS.map((w) => loadImageTexture('assets/windows/' + w.id + '.jpg'));
+  // 창밖 파노라마 사진 5장 로드 (없으면 원본 jpg로 대체)
+  const winLoad = WINDOWS.map((w) => loadImageTexture('assets/windows/' + w.id + '_pano.jpg').then((r) => r || loadImageTexture('assets/windows/' + w.id + '.jpg')));
   let done = 0;
   winLoad.forEach((p) => p.then((res) => { done++; bump(0.2 + 0.45 * (done / 5)); if (res) world.windowBaseTex[res.id || ''] = res; }));
   const results = await Promise.all(winLoad);
@@ -3781,6 +3839,7 @@ async function init() {
         timeState: timeState.cur ? { hemiInt: timeState.cur.hemiInt, dirInt: timeState.cur.dirInt, amb: timeState.cur.amb, lamp: timeState.cur.lamp, lightsOp: timeState.cur.lightsOp, bg: timeState.cur.bg.getHexString() } : null,
         timeTarget: timeState.target ? { hemiInt: timeState.target.hemiInt, dirInt: timeState.target.dirInt, amb: timeState.target.amb } : null,
         effTime: effectiveTime(), timeMode: state.timeMode,
+        backdrop: Object.assign({}, backdropUV, { meshes: world.backdropMats.length }),
         floor: { color: floorMesh.material.color.getHexString(), hasMap: !!floorMesh.material.map, mapIsImage: floorMesh.material.map ? !!floorMesh.material.map.image : null, opacity: floorMesh.material.opacity, transparent: floorMesh.material.transparent },
         occFaded: occluders.filter((o) => o.fade < 0.9).map((o) => ({ fade: +o.fade.toFixed(2), mats: o.mats.length })),
         memory: renderer.info.memory, programs: renderer.info.programs ? renderer.info.programs.length : null,
