@@ -22,6 +22,11 @@
   </div>
 </div>
 
+<!-- ① 입장 시네마틱 오버레이 -->
+<div id="cineVignette" class="cine-vignette hidden" aria-hidden="true"></div>
+<div id="cineFade" class="cine-fade" aria-hidden="true"></div>
+<button id="cineSkip" class="cine-skip hidden" type="button">건너뛰기</button>
+
 <!-- 상단 바 -->
 <header id="topbar">
   <div class="tb-left">
@@ -46,6 +51,7 @@
   <div class="mp-meta">
     <span class="mp-eq" id="mpEq"><i></i><i></i><i></i></span>
     <span id="mpTitle" class="mp-title">모찌 모던록 송</span>
+    <span id="mpMode" class="mp-mode">자동 · 집중 모드</span>
   </div>
   <button id="mpOpen" class="mp-ghost" type="button">목록</button>
   <button id="mpClose" class="mp-close" type="button" aria-label="음악 끄기">✕</button>
@@ -138,6 +144,7 @@
         </div>
       </div>
       <div class="lesson-tabs" id="lessonTabs"></div>
+      <div id="reviewBanner" class="review-banner hidden" aria-live="polite"></div>
     </div>
     <div id="lessonSteps" class="lesson-steps"></div>
     <div id="lessonBody" class="lesson-body"></div>
@@ -157,6 +164,13 @@
     </div>
     <div class="sheet-body">
       <p class="sheet-lead">닫아도 음악은 계속 나와요. 돌아다니면서 미니 플레이어로 들을 수 있어요.</p>
+      <div id="musicAutoBar" class="music-auto-bar">
+        <div class="mab-top">
+          <span id="musicModeBadge" class="music-mode-badge">자동 · 집중 모드</span>
+          <button id="musicAutoChip" class="auto-chip on" type="button" aria-pressed="true">자동 모드 켜짐 ✓</button>
+        </div>
+        <p class="mab-note">집중 15분엔 ‘모던록 피아노 인트로’, 2분 힐링엔 ‘모찌 모던록 송’이 1.5초에 걸쳐 부드럽게 바뀌어요. 곡을 직접 고르면 그날은 수동 모드가 돼요.</p>
+      </div>
       <div id="trackList" class="track-list"></div>
     </div>
     <div class="sheet-foot">

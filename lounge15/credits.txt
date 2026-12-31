@@ -39,4 +39,7 @@
 
 저장 데이터 (localStorage, 기기 안에만)
 - lounge15_character / window / timeMode / seat / props / postitColor / postitIdx / nickname / lessons
+- lounge15_seen_cinematic_v1 — 첫 입장 시네마틱을 봤는지 (재방문이면 1.7초 페이드로 축소)
+- lounge15_review_queue_v1 / lounge15_review_mastered_v1 — 틀린 문제 복습 큐 (D+1 → D+3 → D+7 → 마스터)
+- lounge15_music_auto_off_date — 그날 곡을 직접 골랐다면 그 날짜(YYYY-MM-DD), 그날은 자동 전환(수동 모드)을 끔
 - 실명·학교·연락처를 받지 않으며, 자유 채팅·DM·랭킹·카메라·마이크가 없습니다.

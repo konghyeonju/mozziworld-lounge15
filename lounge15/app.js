@@ -588,10 +588,11 @@ function renderBottombar() {
     $('#joystick').classList.add('off');
   } else if (mode === 'seated') {
     const sc = state.seat !== null ? (state.seat + 1) + '번 창가' : '창가';
+    const dueN = dueReviewItems().length;
     bar.innerHTML = `<div class="bar-capsule">
       <div class="bar-status"><span class="bs-dot"></span>스탠드 켜짐 · ${sc} · 오늘의 한 판 ${curLessonSummary()}</div>
       <div class="bar-btns">
-        <button class="bar-btn primary" data-seat="lesson" type="button">오늘의 한 판</button>
+        <button class="bar-btn primary" data-seat="lesson" type="button">오늘의 한 판<span id="lessonDueDot" class="due-dot ${dueN ? '' : 'hidden'}">${dueN || ''}</span></button>
         <button class="bar-btn ${state.focusMode ? 'on' : ''}" data-seat="focus" type="button">조용히 집중</button>
         <button class="bar-btn" data-seat="decor" type="button">책상 꾸미기</button>
         <button class="bar-btn" data-seat="stand" type="button">일어나기</button>
@@ -1119,6 +1120,7 @@ const world = {
   boardGroup: null, boardHit: null,
   musicGroup: null, musicHit: null,
   cushionMeshes: [], boothHit: [], boothLamps: [], boothLampMats: [], boothBulbs: [],
+  guideBooth: null, guideLampSpot: null,
   pendants: [],
   playerLampSpot: null, playerLampBulb: null, playerLampShade: null,
   deskDecor: null, postitGroup: null, postitMat: null, postitCanvas: null, postitTex: null,
@@ -1989,6 +1991,12 @@ function initLights() {
   spot.target.position.set(0, 0.8, -11.85);
   scene.add(spot); scene.add(spot.target);
   world.playerLampSpot = spot;
+  // ① 빈자리 안내등: 앉기 전까지 빈 창가 자리의 스탠드를 따뜻하게 비춘다
+  const guideSpot = new THREE.SpotLight(0xFFCF94, 0, 5.0, 0.72, 0.8, 1.0);
+  guideSpot.position.set(0, 1.5, -12.06);
+  guideSpot.target.position.set(0, 0.8, -11.86);
+  scene.add(guideSpot); scene.add(guideSpot.target);
+  world.guideLampSpot = guideSpot;
   world.lights = { hemi, dir, amb, circleLight, musicLight, boardLight, spot };
 }
 
@@ -2498,6 +2506,7 @@ function setupInput() {
     else if (k === 'a' || k === 'arrowleft') dx = -1;
     else if (k === 'd' || k === 'arrowright') dx = 1;
     if (dx || dz) {
+      interruptCinematic();
       const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir); camDir.y = 0; camDir.normalize();
       const right = new THREE.Vector3().crossVectors(camDir, new THREE.Vector3(0, 1, 0)).normalize();
       const mvx = camDir.x * -dz + right.x * dx, mvz = camDir.z * -dz + right.z * dx;
@@ -2674,6 +2683,7 @@ function runPending(pend) {
 
 /* ---- 장소 칩 ---- */
 function handleGoChip(go) {
+  interruptCinematic();
   if (state.mode === 'seated' || state.mode === 'deskZoom') {
     standUp();
     return;
@@ -2738,9 +2748,12 @@ function sitAt(i) {
   setCameraPreset();
   renderBottombar();
   showToast(`창가 ${i + 1}번 자리에 앉았어요 · 스탠드 켜짐`);
+  // ② 앉으면 바로 ‘오늘의 한 판’ 카드 (한 번 앉은 세션당 1회)
+  maybeAutoOpenLesson();
 }
 function standUp() {
   const i = state.seat !== null ? state.seat : 3;
+  sitPrompted = false;
   state.mode = 'walk';
   state.focusMode = false;
   document.body.classList.remove('focus-mode');
@@ -2768,6 +2781,7 @@ function sitCushion(i) {
 }
 function standFromCushion() {
   const c = state.cushion !== null ? cushionPos(state.cushion) : { x: CIRCLE.x, z: CIRCLE.z + 1.5, a: 0 };
+  sitPrompted = false;
   state.mode = 'walk';
   state.cushion = null;
   const nx = clamp(c.x + Math.sin(c.a) * 1.15, BOUNDS.minX, BOUNDS.maxX);
@@ -2976,6 +2990,139 @@ const lessonUI = {
   checkState: [],       // per question: {picked, solved, wrong:Set-ish lastWrong}
   reflection: '',
 };
+/* ------------------------------------------------------------------ *
+ * 9.5 ② 1·3·7일 복습 큐 (틀린 문제 자동 예약 · localStorage lounge15_review_queue_v1)
+ * ------------------------------------------------------------------ */
+const REVIEW_KEY = 'review_queue_v1';
+const REVIEW_MASTERED_KEY = 'review_mastered_v1';
+const REVIEW_STAGES = [
+  { days: 1, badge: '복습 D+1' },
+  { days: 3, badge: '복습 D+3' },
+  { days: 7, badge: '복습 D+7' },
+];
+let reviewQueue = load(REVIEW_KEY, []);
+if (!Array.isArray(reviewQueue)) reviewQueue = [];
+reviewQueue = reviewQueue.filter((it) => it && typeof it.id === 'string' && typeof it.due === 'string');
+let reviewMastered = load(REVIEW_MASTERED_KEY, []);
+if (!Array.isArray(reviewMastered)) reviewMastered = [];
+let sitPrompted = false;
+
+function dayKey(d) { const x = d ? new Date(d) : new Date(); return x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate()); }
+function dayKeyPlus(days) { const x = new Date(); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() + days); return dayKey(x); }
+function reviewBadgeOf(stage) { return REVIEW_STAGES[clamp(Number(stage) || 0, 0, REVIEW_STAGES.length - 1)].badge; }
+function clipText(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function reviewItemMeta(subject, step, idx) {
+  const L = LESSONS[subject];
+  if (!L) return null;
+  idx = Number(idx) || 0;
+  if (step === 'predict') return { id: subject + ':predict', subject, step, idx: 0, label: clipText('예측 · ' + L.steps.predict.prompt, 24) };
+  if (step === 'guided') {
+    const it = L.steps.guided.items[idx];
+    if (!it) return null;
+    return { id: subject + ':guided:' + idx, subject, step, idx, label: clipText('따라 풀기 ' + (idx + 1) + ' · ' + it.prompt, 24) };
+  }
+  if (step === 'solo') return { id: subject + ':solo', subject, step, idx: 0, label: clipText('혼자 풀기 · ' + L.steps.solo.prompt, 24) };
+  if (step === 'check') {
+    const q = L.steps.check.questions[idx];
+    if (!q) return null;
+    return { id: subject + ':check:' + idx, subject, step, idx, label: clipText('확인 문제 ' + (idx + 1) + ' · ' + q.q, 24) };
+  }
+  return null;
+}
+function saveReviewQueue() {
+  save(REVIEW_KEY, reviewQueue);
+  refreshReviewUI();
+}
+// 틀리면: 큐에 없으면 새로 넣고, 있으면 D+1 단계로 되돌려 내일 다시 예약
+function scheduleWrong(meta) {
+  if (!meta) return;
+  let it = reviewQueue.find((x) => x.id === meta.id);
+  if (!it) { it = { id: meta.id, subject: meta.subject, step: meta.step, idx: meta.idx, label: meta.label, wrongCount: 0 }; reviewQueue.push(it); }
+  it.stage = 0;
+  it.due = dayKeyPlus(1);
+  it.wrongCount = (it.wrongCount || 0) + 1;
+  it.lastWrongAt = Date.now();
+  saveReviewQueue();
+}
+// 복습 예정일이 된 항목을 맞히면: D+1 → D+3 → D+7 단계 상승, D+7을 맞히면 마스터(큐에서 제거)
+function advanceReview(meta) {
+  if (!meta) return;
+  const it = reviewQueue.find((x) => x.id === meta.id);
+  if (!it) return;
+  if (it.due > dayKey()) return; // 아직 복습 예정일 전
+  if ((Number(it.stage) || 0) >= REVIEW_STAGES.length - 1) {
+    reviewQueue = reviewQueue.filter((x) => x !== it);
+    reviewMastered.push({ id: it.id, label: it.label, masteredAt: Date.now() });
+    if (reviewMastered.length > 60) reviewMastered = reviewMastered.slice(-60);
+    save(REVIEW_MASTERED_KEY, reviewMastered);
+    saveReviewQueue();
+    showToast('복습 완료! ‘' + it.label + '’ 마스터 ✦', 3000);
+    return;
+  }
+  it.stage = (Number(it.stage) || 0) + 1;
+  it.due = dayKeyPlus(REVIEW_STAGES[it.stage].days);
+  it.lastReviewAt = Date.now();
+  saveReviewQueue();
+}
+function dueReviewItems() {
+  const today = dayKey();
+  return reviewQueue.filter((it) => it.due <= today);
+}
+function dueReviewItemFor(subject, step, idx) {
+  const due = dueReviewItems();
+  for (const it of due) {
+    if (it.subject !== subject || it.step !== step) continue;
+    if ((step === 'guided' || step === 'check') && Number(it.idx) !== Number(idx)) continue;
+    return it;
+  }
+  return null;
+}
+function stepReviewBadge(subject, step, idx) {
+  const it = dueReviewItemFor(subject, step, idx);
+  return it ? '<span class="rb-badge step-badge">' + reviewBadgeOf(it.stage) + '</span>' : '';
+}
+function renderReviewBanner() {
+  const box = $('#reviewBanner');
+  if (!box) return;
+  const due = dueReviewItems();
+  if (!due.length) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  box.innerHTML = '<div class="rb-head"><span>🔁</span>오늘 복습할 항목 <b>' + due.length + '</b>개</div>' +
+    '<div class="rb-list">' + due.map((it) => (
+      '<button class="rb-chip" data-review-jump="' + esc(it.id) + '" type="button">' +
+      '<span class="rb-badge">' + reviewBadgeOf(it.stage) + '</span>' +
+      '<span class="rb-label">' + esc(it.label) + '</span></button>'
+    )).join('') + '</div>';
+}
+function refreshReviewUI() {
+  renderReviewBanner();
+  const dot = document.getElementById('lessonDueDot');
+  if (dot) { const n = dueReviewItems().length; dot.textContent = n ? String(n) : ''; dot.classList.toggle('hidden', !n); }
+}
+function jumpToReviewItem(id) {
+  const it = dueReviewItems().find((x) => x.id === id) || reviewQueue.find((x) => x.id === id);
+  if (!it) return;
+  lessonUI.subject = LESSONS[it.subject] ? it.subject : 'math';
+  lessonUI.view = 'steps';
+  resetLessonStepState();
+  lessonUI.step = STEP_ORDER.includes(it.step) ? it.step : 'predict';
+  if (lessonUI.step === 'guided') lessonUI.guidedIdx = clamp(Number(it.idx) || 0, 0, LESSONS[lessonUI.subject].steps.guided.items.length - 1);
+  if (lessonUI.step === 'check') lessonUI.step = 'check';
+  renderLesson();
+  const body = $('#lessonBody'); if (body) body.scrollTop = 0;
+}
+// 자리에 앉으면 한 번만(한 번 앉은 세션당 1회) 오늘의 한 판을 부드럽게 연다. 닫아도 다시 안 뜬다.
+function maybeAutoOpenLesson() {
+  if (sitPrompted) return;
+  sitPrompted = true;
+  setTimeout(() => {
+    if (state.mode !== 'seated' || anySheetOpen() || state.focusMode) return;
+    const due = dueReviewItems();
+    const subj = due.length && LESSONS[due[0].subject] ? due[0].subject : (LESSONS[lessonUI.subject] ? lessonUI.subject : 'math');
+    openLessonModal(subj);
+    if (due.length) showToast('오늘 복습할 항목 ' + due.length + '개가 오늘의 한 판에 있어요', 3400);
+  }, 650);
+}
 function openLessonModal(subject) {
   lessonUI.subject = subject && LESSONS[subject] ? subject : (lessonUI.subject || 'math');
   lessonUI.view = 'steps';
@@ -3006,6 +3153,7 @@ function renderLesson() {
     return `<button class="ltab ${lessonUI.view === 'steps' && lessonUI.subject === id ? 'sel' : ''}" data-ltab="${id}" type="button">${esc(l.subject)} · ${esc(l.unit)}${done ? ' <span class="lt-check">✓</span>' : ''}</button>`;
   }).join('') + `<button class="ltab ${lessonUI.view === 'map' ? 'sel' : ''}" data-ltab="map" type="button">전 과목 수업 지도</button>`;
   $('#lessonTitle').textContent = lessonUI.view === 'map' ? '전 과목 압축 수업 지도' : L.title;
+  renderReviewBanner();
 
   if (lessonUI.view === 'map') {
     $('#lessonSteps').innerHTML = '';
@@ -3058,13 +3206,14 @@ function renderMapHTML() {
     <div class="review-box">
       <h3>🗓 내 복습 예약</h3>
       ${revHtml}
+      ${reviewQueue.length ? `<h3 style="margin-top:12px">🔁 틀린 문제 복습 큐 (1·3·7일)</h3>` + reviewQueue.map((it) => `<div class="rev-row"><span class="rb-badge">${reviewBadgeOf(it.stage)}</span><span class="rev-date">${esc(it.label)}</span><span class="rev-note">${it.due <= dayKey() ? '오늘 복습' : fmtDateKR(it.due) + ' 예정'}</span></div>`).join('') : ''}
     </div>`;
 }
 
 function renderStepHTML(L) {
   const st = L.steps[lessonUI.step];
   if (lessonUI.step === 'predict') {
-    return `<div class="lq-kicker">${st.kicker}</div>
+    return `<div class="lq-kicker">${st.kicker}${stepReviewBadge(lessonUI.subject, 'predict', 0)}</div>
       <h3 class="lq-title">${st.en ? `<span class="q-en">${esc(st.prompt)}</span>` : esc(st.prompt)}</h3>
       <p class="lq-sub">${esc(st.sub)}</p>
       <div class="q-card">
@@ -3086,7 +3235,7 @@ function renderStepHTML(L) {
   if (lessonUI.step === 'guided') {
     const idx = lessonUI.guidedIdx;
     const it = st.items[idx];
-    return `<div class="lq-kicker">${st.kicker}</div>
+    return `<div class="lq-kicker">${st.kicker}${stepReviewBadge(lessonUI.subject, 'guided', idx)}</div>
       <h3 class="lq-title">${esc(st.title)}</h3>
       <div class="guided-head">
         <div class="guided-dots">${st.items.map((_, k) => `<i class="${k < idx ? 'done' : k === idx ? 'cur' : ''}"></i>`).join('')}</div>
@@ -3103,7 +3252,7 @@ function renderStepHTML(L) {
       </div>`;
   }
   if (lessonUI.step === 'solo') {
-    return `<div class="lq-kicker">${st.kicker}</div>
+    return `<div class="lq-kicker">${st.kicker}${stepReviewBadge(lessonUI.subject, 'solo', 0)}</div>
       <h3 class="lq-title">${esc(st.title)}</h3>
       <div class="q-card">
         <p class="q-prompt">${esc(st.prompt)}</p>
@@ -3130,8 +3279,9 @@ function renderStepHTML(L) {
       <p class="lq-sub">${esc(st.sub)}</p>
       ${st.questions.map((q, qi) => {
         const cs = lessonUI.checkState[qi];
+        const rv = dueReviewItemFor(lessonUI.subject, 'check', qi);
         return `<div class="q-card check-q">
-          <div class="q-head"><span class="qn">${qi + 1}</span><span>${q.en ? `<span class="q-en">${esc(q.q)}</span>` : esc(q.q)}</span></div>
+          <div class="q-head"><span class="qn">${qi + 1}</span><span>${q.en ? `<span class="q-en">${esc(q.q)}</span>` : esc(q.q)}</span>${rv ? `<span class="rb-badge">${reviewBadgeOf(rv.stage)}</span>` : ''}</div>
           <div class="opts">${q.options.map((o, oi) => {
             let cls = '';
             if (cs.picked === oi) cls = o.ok ? 'ok' : 'no';
@@ -3188,12 +3338,16 @@ $('#lessonModal').addEventListener('click', (e) => {
     renderLesson();
     return;
   }
+  const rj = e.target.closest('[data-review-jump]');
+  if (rj) { jumpToReviewItem(rj.getAttribute('data-review-jump')); return; }
   const opt = e.target.closest('[data-opt]');
   if (opt) {
     const i = Number(opt.dataset.opt);
     if (lessonUI.step === 'predict') {
       lessonUI.selected = i;
       const o = LESSONS[lessonUI.subject].steps.predict.options[i];
+      const meta = reviewItemMeta(lessonUI.subject, 'predict', 0);
+      if (o.ok) advanceReview(meta); else scheduleWrong(meta);
       lessonUI.feedback = o.ok ? { type: 'good', html: `<b>맞아요!</b> ${esc(LESSONS[lessonUI.subject].steps.predict.good)}` } : { type: 'retry', html: `<b>좋은 시도예요.</b> ${esc(LESSONS[lessonUI.subject].steps.predict.retry)}` };
       renderLesson();
     } else if (lessonUI.step === 'guided') {
@@ -3216,7 +3370,8 @@ $('#lessonModal').addEventListener('click', (e) => {
     if (cs.solved) return;
     const q = LESSONS[lessonUI.subject].steps.check.questions[qi];
     cs.picked = oi; cs.showWhy = true;
-    if (q.options[oi].ok) cs.solved = true;
+    const meta = reviewItemMeta(lessonUI.subject, 'check', qi);
+    if (q.options[oi].ok) { cs.solved = true; advanceReview(meta); } else { scheduleWrong(meta); }
     renderLesson();
     return;
   }
@@ -3261,12 +3416,15 @@ function handleLessonAction(action) {
     if (lessonUI.step === 'guided') {
       const it = L.steps.guided.items[lessonUI.guidedIdx];
       const o = it.options[lessonUI.selected];
+      const meta = reviewItemMeta(lessonUI.subject, 'guided', lessonUI.guidedIdx);
       if (o.ok) {
         lessonUI.feedback = { type: 'good', html: `<b>정확해요!</b> ${esc(it.good)}` };
         lessonUI.guidedDone = true;
+        advanceReview(meta);
       } else {
         lessonUI.feedback = { type: 'retry', html: `<b>아직이에요.</b> ${esc(it.retry)}` };
         lessonUI.guidedDone = false;
+        scheduleWrong(meta);
       }
       renderLesson();
       return;
@@ -3274,15 +3432,18 @@ function handleLessonAction(action) {
     if (lessonUI.step === 'solo') {
       const st = L.steps.solo;
       const o = st.options[lessonUI.selected];
+      const meta = reviewItemMeta(lessonUI.subject, 'solo', 0);
       if (o.ok) {
         lessonUI.feedback = { type: 'good', html: `<b>잘했어요!</b> ${esc(st.good)}` };
         lessonUI.soloDone = true;
+        advanceReview(meta);
       } else {
         const hint = st.hints[Math.min(lessonUI.hintIdx, st.hints.length - 1)];
         lessonUI.hintIdx++;
         lessonUI.feedback = { type: 'retry', html: `<b>힌트 ${Math.min(lessonUI.hintIdx, st.hints.length)}:</b> ${esc(hint)} 다시 골라보세요.` };
         lessonUI.selected = null;
         lessonUI.soloDone = false;
+        scheduleWrong(meta);
       }
       renderLesson();
       return;
@@ -3348,14 +3509,48 @@ function renderResultHTML() {
 /* ------------------------------------------------------------------ *
  * 10. 음악 (MP3 3곡 + Web Audio 앰비언트) & 미니 플레이어
  * ------------------------------------------------------------------ */
+/* ---- ③ 집중/휴식 자동 크로스페이드 음악 모드 ----
+ * 플레이어 2대(audioEl, audioElB)로 진짜 크로스페이드(약 1.5초 볼륨 램프)를 하고,
+ * 집중 구간 → 'introFull'(모던록 피아노 인트로, 재생이 막히면 ambient),
+ * 휴식 구간 → 'song'(모찌 모던록 송)으로 자동 전환한다.
+ * 그날 직접 곡을 고르면(localStorage 'music_auto_off_date' = YYYY-MM-DD) 그날은 수동 모드. */
 const audioEl = new Audio();
-audioEl.preload = 'auto';
-audioEl.loop = true;
-audioEl.addEventListener('error', () => {
-  if (state.musicTrack && state.musicTrack !== 'ambient') showToast('음악 파일을 불러오지 못했어요');
+const audioElB = new Audio();
+const players = [audioEl, audioElB];
+let activePlayer = 0;      // 지금 state.musicTrack(MP3)을 담당하는 플레이어 슬롯
+let mix = null;            // 진행 중인 크로스페이드 { t0, dur, fromPlayer, toPlayer, targetId }
+const MUSIC_AUTO_OFF_KEY = 'music_auto_off_date';
+const MUSIC_AUTO_FADE = 1.5;
+players.forEach((p, idx) => {
+  p.preload = 'auto';
+  p.loop = true;
+  p.volume = 0;
+  p.addEventListener('error', () => {
+    if (state.musicTrack && state.musicTrack !== 'ambient' && activePlayer === idx) showToast('음악 파일을 불러오지 못했어요');
+  });
 });
+function musicToday() { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function isAutoMusicOn() { return load(MUSIC_AUTO_OFF_KEY, '') !== musicToday(); }
+function autoTrackFor(isFocus) { return isFocus ? 'introFull' : 'song'; }
+function musicModeInfo() {
+  const info = rhythmInfo();
+  const phase = info.isFocus ? 'focus' : 'break';
+  if (!isAutoMusicOn()) return { auto: false, phase, label: '수동 모드', target: null };
+  return { auto: true, phase, label: info.isFocus ? '자동 · 집중 모드' : '자동 · 휴식 모드', target: autoTrackFor(info.isFocus) };
+}
+function markManualMode() {
+  // 곡을 직접 고르면 그날은 자동 전환을 끈다 (수동 모드)
+  save(MUSIC_AUTO_OFF_KEY, musicToday());
+}
+function setAutoMusicEnabled(on) {
+  if (on) save(MUSIC_AUTO_OFF_KEY, '');
+  else save(MUSIC_AUTO_OFF_KEY, musicToday());
+  if (on && state.musicTrack && state.musicPlaying) applyAutoMusic(rhythmInfo().isFocus, MUSIC_AUTO_FADE);
+  syncMusicUI();
+  showToast(on ? '음악 자동 모드 — 집중엔 피아노, 힐링엔 모찌 송 ♪' : '오늘은 음악을 직접 골라요 · 수동 모드');
+}
 const ambient = { ctx: null, master: null, nodes: [], started: false };
-function startAmbient() {
+function startAmbient(rampSec) {
   try {
     if (!ambient.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -3399,63 +3594,176 @@ function startAmbient() {
       ambient.started = true;
     }
     if (ambient.ctx.state === 'suspended') ambient.ctx.resume();
-    ambient.master.gain.cancelScheduledValues(ambient.ctx.currentTime);
-    ambient.master.gain.setValueAtTime(ambient.master.gain.value, ambient.ctx.currentTime);
-    ambient.master.gain.linearRampToValueAtTime(1.0, ambient.ctx.currentTime + 1.1);
-  } catch (err) { showToast('앰비언트 사운드를 시작할 수 없어요'); }
-}
-function stopAmbient(suspend) {
-  if (!ambient.ctx) return;
-  try {
     const t = ambient.ctx.currentTime;
     ambient.master.gain.cancelScheduledValues(t);
     ambient.master.gain.setValueAtTime(ambient.master.gain.value, t);
-    ambient.master.gain.linearRampToValueAtTime(0, t + 0.35);
-    if (suspend) setTimeout(() => { if (ambient.ctx && state.musicTrack !== 'ambient') ambient.ctx.suspend(); }, 420);
+    ambient.master.gain.linearRampToValueAtTime(1.0, t + (rampSec || 1.1));
+  } catch (err) { showToast('앰비언트 사운드를 시작할 수 없어요'); }
+}
+function stopAmbient(suspend, rampSec) {
+  if (!ambient.ctx) return;
+  try {
+    const t = ambient.ctx.currentTime;
+    const d = rampSec || 0.35;
+    ambient.master.gain.cancelScheduledValues(t);
+    ambient.master.gain.setValueAtTime(ambient.master.gain.value, t);
+    ambient.master.gain.linearRampToValueAtTime(0, t + d);
+    if (suspend) setTimeout(() => { if (ambient.ctx && state.musicTrack !== 'ambient') ambient.ctx.suspend(); }, Math.round(d * 1000) + 80);
   } catch (e) {}
 }
+function finishMix() {
+  if (!mix) return;
+  if (mix.fromPlayer >= 0 && mix.fromPlayer !== mix.toPlayer) {
+    const p = players[mix.fromPlayer];
+    try { p.pause(); p.currentTime = 0; } catch (e) {}
+    p.volume = 0;
+  }
+  if (mix.toPlayer >= 0) players[mix.toPlayer].volume = 1;
+  mix = null;
+}
+function updateAudioMix(now) {
+  if (!mix) return;
+  const k = clamp((now - mix.t0) / (mix.dur * 1000), 0, 1);
+  const e = k * k * (3 - 2 * k);
+  if (mix.fromPlayer >= 0) players[mix.fromPlayer].volume = 1 - e;
+  if (mix.toPlayer >= 0) players[mix.toPlayer].volume = e;
+  if (k >= 1) finishMix();
+}
+function playerHasFile(p, file) {
+  try { return (p.src || '').split('/').pop().split('?')[0] === file.split('/').pop() && p.readyState >= 1; } catch (e) { return false; }
+}
+function startPlayersTrack(idx, id, volume) {
+  const tr = TRACKS.find((t) => t.id === id);
+  const p = players[idx];
+  if (!tr || !tr.file) return;
+  // 같은 곡이 이미 이 플레이어에 로드돼 있으면 다시 받지 않고 이어 쓴다
+  if (!playerHasFile(p, tr.file)) {
+    try { p.pause(); } catch (e) {}
+    p.src = tr.file;
+    p.loop = true;
+  }
+  try { p.currentTime = 0; } catch (e) {}
+  p.volume = volume === undefined ? 1 : volume;
+  let pr = null;
+  try { pr = p.play(); } catch (e) {}
+  if (pr && pr.catch) pr.catch(() => { showToast('재생 버튼을 한 번 더 눌러 주세요'); });
+}
 function playTrack(id) {
+  // 사용자가 목록에서 직접 고르는 수동 선택
   const tr = TRACKS.find((t) => t.id === id);
   if (!tr) return;
-  if (state.musicTrack === id && state.musicPlaying) { pauseMusic(); return; }
-  if (state.musicTrack === id && !state.musicPlaying) { resumeMusic(); return; }
-  // 이전 정지
-  audioEl.pause();
+  if (state.musicTrack === id && state.musicPlaying) { markManualMode(); pauseMusic(); return; }
+  if (state.musicTrack === id && !state.musicPlaying) { markManualMode(); resumeMusic(); return; }
+  markManualMode();
+  finishMix();
+  // 이전 소리 정지 (지난 곡이 담긴 플레이어는 조용히 멈추기만 한다)
+  const prevTrack = state.musicTrack;
+  players.forEach((p, i) => {
+    if (i !== activePlayer) { try { p.pause(); } catch (e) {} p.volume = 0; return; }
+    if (prevTrack !== 'ambient') { try { p.pause(); } catch (e) {} }
+    p.volume = 0;
+  });
   stopAmbient(true);
   state.musicTrack = id;
   state.musicPlaying = true;
   if (id === 'ambient') {
+    players.forEach((p) => { try { p.pause(); p.currentTime = 0; } catch (e) {} p.volume = 0; });
     startAmbient();
   } else {
-    audioEl.src = tr.file;
-    audioEl.loop = true;
-    audioEl.currentTime = 0;
-    const p = audioEl.play();
-    if (p && p.catch) p.catch(() => { showToast('재생 버튼을 한 번 더 눌러 주세요'); });
+    // 다른 플레이어 슬롯을 쓴다 (그 슬롯에 같은 곡이 이미 로드돼 있으면 다시 받지 않고 이어 쓴다)
+    activePlayer = 1 - activePlayer;
+    startPlayersTrack(activePlayer, id, 1);
   }
   syncMusicUI();
 }
 function pauseMusic() {
   if (!state.musicTrack) return;
   state.musicPlaying = false;
+  if (mix) finishMix();
   if (state.musicTrack === 'ambient') { if (ambient.ctx) ambient.ctx.suspend(); }
-  else audioEl.pause();
+  else players[activePlayer].pause();
   syncMusicUI();
 }
 function resumeMusic() {
   if (!state.musicTrack) return;
   state.musicPlaying = true;
-  if (state.musicTrack === 'ambient') { if (ambient.ctx) ambient.ctx.resume(); }
-  else { const p = audioEl.play(); if (p && p.catch) p.catch(() => {}); }
+  if (state.musicTrack === 'ambient') {
+    if (ambient.ctx) {
+      ambient.ctx.resume();
+      if (ambient.master) {
+        const t = ambient.ctx.currentTime;
+        ambient.master.gain.cancelScheduledValues(t);
+        ambient.master.gain.setValueAtTime(ambient.master.gain.value, t);
+        ambient.master.gain.linearRampToValueAtTime(1, t + 0.25);
+      }
+    }
+  } else {
+    const p = players[activePlayer]; p.volume = 1;
+    const pr = p.play(); if (pr && pr.catch) pr.catch(() => {});
+  }
   syncMusicUI();
 }
 function stopMusic() {
-  audioEl.pause();
+  finishMix();
+  players.forEach((p) => { try { p.pause(); p.currentTime = 0; } catch (e) {} p.volume = 0; });
   stopAmbient(true);
   state.musicTrack = null;
   state.musicPlaying = false;
   syncMusicUI();
   showToast('음악을 껐어요');
+}
+/* 자동 모드일 때만, 사용자가 이미 음악을 시작(제스처)한 뒤에만 크로스페이드한다. */
+function applyAutoMusic(isFocus, dur) {
+  if (!isAutoMusicOn()) return false;
+  if (!state.musicTrack || !state.musicPlaying) return false;      // 제스처 전 자동 재생 금지
+  const target = autoTrackFor(isFocus);
+  if (state.musicTrack === target) return false;
+  return crossfadeTo(target, dur || MUSIC_AUTO_FADE, true);
+}
+function crossfadeTo(id, dur, allowAmbientFallback) {
+  dur = dur || MUSIC_AUTO_FADE;
+  const tr = TRACKS.find((t) => t.id === id);
+  if (!tr || !state.musicTrack || state.musicTrack === id) return false;
+  if (mix) finishMix();
+  const prev = state.musicTrack;
+  const prevPlayer = activePlayer;
+  const fromAmbient = prev === 'ambient';
+  const toAmbient = id === 'ambient';
+  const fromPlayer = fromAmbient ? -1 : prevPlayer;
+  const toPlayer = toAmbient ? -1 : 1 - prevPlayer;
+  if (toPlayer >= 0) {
+    const p = players[toPlayer];
+    if (!playerHasFile(p, tr.file)) {
+      try { p.pause(); } catch (e) {}
+      p.src = tr.file; p.loop = true;
+    }
+    try { p.currentTime = 0; } catch (e) {}
+    p.volume = 0;
+    let pr = null;
+    try { pr = p.play(); } catch (e) {}
+    if (pr && pr.catch) pr.catch(() => {
+      if (state.musicTrack !== id) return;
+      // 재생이 막히면 이전 상태로 되돌리고, 집중 곡이면 앰비언트로 대체
+      mix = null;
+      try { p.pause(); } catch (e) {}
+      p.volume = 0;
+      activePlayer = prevPlayer;
+      state.musicTrack = prev;
+      if (fromPlayer >= 0) { const fp = players[fromPlayer]; fp.volume = 1; const q = fp.play(); if (q && q.catch) q.catch(() => {}); }
+      else if (fromAmbient) startAmbient(0.3);
+      if (allowAmbientFallback !== false && id === 'introFull' && prev !== 'ambient') crossfadeTo('ambient', dur, false);
+      syncMusicUI();
+    });
+  }
+  if (fromPlayer >= 0) players[fromPlayer].volume = 1;
+  if (toAmbient) startAmbient(dur);
+  else if (fromAmbient) stopAmbient(false, dur);
+  if (toPlayer >= 0) activePlayer = toPlayer;
+  state.musicTrack = id;
+  state.musicPlaying = true;
+  mix = { t0: performance.now(), dur, fromPlayer, toPlayer, targetId: id };
+  syncMusicUI();
+  return true;
 }
 function renderTrackList(container, compact) {
   if (!container) return;
@@ -3492,6 +3800,17 @@ function syncMusicUI() {
     $('#mpToggle').textContent = state.musicPlaying ? '⏸' : '▶';
     $('#mpEq').classList.toggle('paused', !state.musicPlaying);
   }
+  // ③ 음악 모드 배지 (미니 플레이어 · 음악 코너 드로어)
+  const mode = musicModeInfo();
+  const modeCls = mode.auto ? mode.phase : 'manual';
+  const mpMode = $('#mpMode'), badge = $('#musicModeBadge'), chip = $('#musicAutoChip');
+  if (mpMode) { mpMode.textContent = mode.label; mpMode.className = 'mp-mode ' + modeCls; }
+  if (badge) { badge.textContent = mode.label; badge.className = 'music-mode-badge ' + modeCls; }
+  if (chip) {
+    chip.textContent = mode.auto ? '자동 모드 켜짐 ✓' : '자동 모드 켜기';
+    chip.classList.toggle('on', mode.auto);
+    chip.setAttribute('aria-pressed', mode.auto ? 'true' : 'false');
+  }
   layoutMiniPlayer();
 }
 function anySheetBlockingMini() {
@@ -3504,6 +3823,7 @@ function layoutMiniPlayer() {
   $('#toast').style.top = open ? 'calc(env(safe-area-inset-top,0px) + 182px)' : '';
 }
 $('#mpToggle').addEventListener('click', () => { if (state.musicPlaying) pauseMusic(); else resumeMusic(); });
+$('#musicAutoChip').addEventListener('click', () => setAutoMusicEnabled(!isAutoMusicOn()));
 $('#mpClose').addEventListener('click', stopMusic);
 $('#mpOpen').addEventListener('click', () => openSheet('musicSheet'));
 $('#musicCloseKeep').addEventListener('click', () => closeSheet('musicSheet'));
@@ -3796,21 +4116,165 @@ function updateOcclusion(dt) {
 }
 
 /* ------------------------------------------------------------------ *
+ * 12.5 ① 입장 시네마틱 · 빈자리 안내등
+ * ------------------------------------------------------------------ */
+const CINE_KEY = 'seen_cinematic_v1';
+const CINE_SEG = [1.6, 1.9, 2.0, 1.8, 1.7];
+const CINE_HOLD = 0.5;
+const CINE_FULL_DUR = CINE_SEG.reduce((a, b) => a + b, 0) + CINE_HOLD;
+const cine = { active: false, kind: null, t0: 0, dur: CINE_FULL_DUR, booth: 2, keys: null, returnT: -1, returnFrom: null, frozenT: null };
+const guideCol = { dim: new THREE.Color(0x9A8E7A), warm: new THREE.Color(0xFFE6B4) };
+
+function cineParam() {
+  try { return new URLSearchParams(window.location.search).get('cine'); } catch (e) { return null; }
+}
+function computeGuideBooth() {
+  if (state.mode === 'seated' || state.mode === 'deskZoom') return null;
+  if (state.seat !== null && !friendSeatedAt(state.seat)) return state.seat;
+  const idx = [3, 2, 4, 1, 5, 0, 6].find((i) => !friendSeatedAt(i));
+  return idx === undefined ? 2 : idx;
+}
+function cineKeysFor(booth) {
+  const bx = BOOTH_X[booth];
+  const s = bx < 0 ? 1 : -1;   // 방 가운데 쪽에서 빈자리로 다가간다 (나무를 피해 옆으로 돌아서)
+  return [
+    { p: [0.0, 3.1, 14.6], l: [0.0, 1.7, 4.0] },                     // 입구
+    { p: [s * 3.4, 3.2, 10.6], l: [0.0, 1.4, 2.6] },                 // 읽기 데스크 옆을 돌아
+    { p: [s * 4.3, 3.0, 5.0], l: [0.0, 1.1, 0.5] },                  // 힐링 서클을 옆에서 지나
+    { p: [s * 2.9, 2.85, 0.2], l: [s * 2.6, 1.1, -6.5] },            // 나무 옆으로 빠져 창가 쪽으로
+    { p: [bx + s * 4.4, 2.3, -5.4], l: [bx, 1.05, -12.0] },          // 빈 창가 자리로 활공
+    { p: [bx + s * 1.05, 1.8, -7.7], l: [bx + s * 0.18, 1.02, -12.08] }, // 빈자리 스탠드를 프레임
+  ];
+}
+function cineEval(t) {
+  const keys = cine.keys || cineKeysFor(cine.booth);
+  const total = CINE_SEG.reduce((a, b) => a + b, 0);
+  t = clamp(t, 0, total);
+  let acc = 0;
+  for (let i = 0; i < CINE_SEG.length; i++) {
+    const d = CINE_SEG[i];
+    if (t <= acc + d || i === CINE_SEG.length - 1) {
+      const k = clamp((t - acc) / d, 0, 1);
+      const e = k * k * k * (k * (k * 6 - 15) + 10); // smootherstep
+      const a = keys[i], b = keys[i + 1];
+      return {
+        pos: [lerp(a.p[0], b.p[0], e), lerp(a.p[1], b.p[1], e), lerp(a.p[2], b.p[2], e)],
+        look: [lerp(a.l[0], b.l[0], e), lerp(a.l[1], b.l[1], e), lerp(a.l[2], b.l[2], e)],
+      };
+    }
+    acc += d;
+  }
+  const last = keys[keys.length - 1];
+  return { pos: last.p.slice(), look: last.l.slice() };
+}
+function applyCineCamera(t) {
+  const s = cineEval(t);
+  camState.pos.set(s.pos[0], s.pos[1], s.pos[2]);
+  camState.look.set(s.look[0], s.look[1], s.look[2]);
+  camera.position.copy(camState.pos);
+  camera.lookAt(camState.look);
+}
+function startFullCinematic() {
+  cine.kind = 'full';
+  cine.active = true;
+  cine.t0 = performance.now();
+  cine.dur = CINE_FULL_DUR;
+  cine.returnT = -1;
+  cine.returnFrom = null;
+  const g = computeGuideBooth();
+  cine.booth = g === null ? 2 : g;
+  cine.keys = cineKeysFor(cine.booth);
+  document.body.classList.add('cinematic');
+  $('#cineSkip').classList.remove('hidden');
+  $('#cineVignette').classList.remove('hidden');
+  applyCineCamera(0);
+  updateLampStates();
+}
+function endCinematic(skipped) {
+  if (!cine.active) return;
+  cine.active = false;
+  save(CINE_KEY, true);
+  document.body.classList.remove('cinematic');
+  $('#cineSkip').classList.add('hidden');
+  $('#cineVignette').classList.add('hidden');
+  if (skipped) {
+    computeDesiredCamera();
+    camState.pos.copy(camState.desiredPos);
+    camState.look.copy(camState.desiredLook);
+    camera.position.copy(camState.pos);
+    camera.lookAt(camState.look);
+    cine.returnT = -1;
+    showToast('빛나는 창가 자리를 탭하면 앉아요 ✦', 3000);
+  } else {
+    cine.returnT = 0;
+    cine.returnFrom = { pos: camState.pos.clone(), look: camState.look.clone() };
+  }
+  cine.kind = null;
+  updateLampStates();
+}
+function interruptCinematic() { if (cine.active) endCinematic(true); }
+function playSoftSettle() {
+  cine.kind = 'soft';
+  cine.softAt = performance.now();
+  const fade = $('#cineFade');
+  if (fade) { fade.classList.remove('play'); void fade.offsetWidth; fade.classList.add('play'); }
+  // 살짝 멀리서 시작해 부드럽게 자리 잡는 카메라 (1.7초 페이드와 함께)
+  orbit.theta = orbitT.theta - 0.32;
+  orbit.radius = orbitT.radius + 1.6;
+  orbit.phi = clamp(orbitT.phi - 0.06, 0.45, 1.42);
+  setTimeout(() => { if (cine.kind === 'soft') cine.kind = null; }, 1800);
+}
+function startEntranceCinematic() {
+  const q = cineParam();
+  const seen = !!load(CINE_KEY, false);
+  if (q === '0') return null;                   // 디버그/테스트: 끄기
+  if (q === '1' || !seen) { startFullCinematic(); return 'full'; } // 첫 방문: ~10초 시네마틱
+  return 'soft';                                // 재방문: 로더가 걷힐 때 1.7초 페이드
+}
+function updateGuideLampPulse(t) {
+  const g = world.guideBooth;
+  const gs = world.guideLampSpot;
+  if (g === null || g === undefined) { if (gs) gs.intensity = 0; return; }
+  const h = 0.5 + 0.5 * Math.sin(t * 2.6);
+  const shadeM = world.boothLampMats[g];
+  const bulbM = world.boothBulbs[g];
+  if (shadeM) shadeM.emissiveIntensity = 0.5 + 0.7 * h;
+  if (bulbM) bulbM.color.copy(guideCol.dim).lerp(guideCol.warm, 0.35 + 0.65 * h);
+  if (gs) {
+    const bx = BOOTH_X[g];
+    gs.position.set(bx + 0.66, 1.5, -12.06);
+    gs.target.position.set(bx + 0.0, 0.8, -11.86);
+    gs.target.updateMatrixWorld();
+    gs.intensity = (0.45 + 0.5 * h) * (world.timeLamp || 1);
+  }
+}
+$('#cineSkip').addEventListener('click', (e) => { e.stopPropagation(); endCinematic(true); });
+// 시네마틱 중에는 화면 어디를 눌러도(바닥 탭 · 조이스틱 · 칩) 바로 건너뛴다
+window.addEventListener('pointerdown', (e) => {
+  if (!cine.active) return;
+  if (e.target && e.target.closest && e.target.closest('#cineSkip')) return;
+  interruptCinematic();
+}, true);
+
+/* ------------------------------------------------------------------ *
  * 13. 스탠드 & 램프 상태
  * ------------------------------------------------------------------ */
 function updateLampStates() {
   const seated = state.mode === 'seated' || state.mode === 'deskZoom';
   const info = rhythmInfo();
+  const guide = computeGuideBooth();
+  world.guideBooth = guide;
   for (let i = 0; i < 7; i++) {
     const isPlayer = seated && state.seat === i;
     const friendHere = friends.find((f) => f.booth === i);
     let on = false;
+    const isGuide = !seated && guide === i;
     if (isPlayer) on = true;
     else if (friendHere) on = (info.isFocus && (friendHere.state === 'seat' || friendHere.state === 'toDesk'));
     const shadeM = world.boothLampMats[i];
     const bulbM = world.boothBulbs[i];
-    if (shadeM) shadeM.emissiveIntensity = on ? 1.5 : 0.12;
-    if (bulbM) { bulbM.color.setHex(on ? 0xFFF0CB : 0x8C8272); }
+    if (shadeM) shadeM.emissiveIntensity = on ? 1.5 : (isGuide ? 0.85 : 0.12);
+    if (bulbM) { bulbM.color.setHex(on ? 0xFFF0CB : (isGuide ? 0xFFE3B0 : 0x8C8272)); }
   }
   const sp = world.playerLampSpot;
   if (sp) {
@@ -3824,6 +4288,18 @@ function updateLampStates() {
       sp.intensity = 0;
     }
   }
+  const gs = world.guideLampSpot;
+  if (gs) {
+    if (guide !== null && guide !== undefined) {
+      const bx = BOOTH_X[guide];
+      gs.position.set(bx + 0.66, 1.5, -12.06);
+      gs.target.position.set(bx + 0.0, 0.8, -11.86);
+      gs.target.updateMatrixWorld();
+      gs.intensity = 0.7 * (world.timeLamp || 1);
+    } else {
+      gs.intensity = 0;
+    }
+  }
 }
 function onRhythmChange(isFocus) {
   if (isFocus) {
@@ -3833,6 +4309,9 @@ function onRhythmChange(isFocus) {
   }
   syncFriendsToRhythm(false);
   updateLampStates();
+  // ③ 집중↔휴식 자동 크로스페이드 (수동 모드·재생 전이면 아무것도 하지 않는다)
+  applyAutoMusic(isFocus, MUSIC_AUTO_FADE);
+  syncMusicUI();
 }
 
 /* ------------------------------------------------------------------ *
@@ -3877,14 +4356,34 @@ function animate(now) {
 
   updateFriends(dt, elapsed);
 
+  // ① 입장 시네마틱 (첫 방문 ~10초 투어)
+  if (cine.active) {
+    if (cine.frozenT !== null) { applyCineCamera(cine.frozenT); }
+    else {
+      const ct = (performance.now() - cine.t0) / 1000;
+      if (ct >= cine.dur) endCinematic(false);
+      else applyCineCamera(ct);
+    }
+  }
+
   // 카메라
   computeDesiredCamera();
-  camState.pos.x = damp(camState.pos.x, camState.desiredPos.x, 6.5, dt);
-  camState.pos.y = damp(camState.pos.y, camState.desiredPos.y, 6.5, dt);
-  camState.pos.z = damp(camState.pos.z, camState.desiredPos.z, 6.5, dt);
-  camState.look.x = damp(camState.look.x, camState.desiredLook.x, 7.5, dt);
-  camState.look.y = damp(camState.look.y, camState.desiredLook.y, 7.5, dt);
-  camState.look.z = damp(camState.look.z, camState.desiredLook.z, 7.5, dt);
+  if (cine.returnT >= 0 && !cine.active) {
+    // 시네마틱이 끝난 뒤 원래 시점으로 부드럽게 복귀
+    cine.returnT += dt;
+    const k = clamp(cine.returnT / 1.6, 0, 1);
+    const e = k * k * (3 - 2 * k);
+    camState.pos.lerpVectors(cine.returnFrom.pos, camState.desiredPos, e);
+    camState.look.lerpVectors(cine.returnFrom.look, camState.desiredLook, e);
+    if (k >= 1) { cine.returnT = -1; cine.returnFrom = null; }
+  } else if (!cine.active) {
+    camState.pos.x = damp(camState.pos.x, camState.desiredPos.x, 6.5, dt);
+    camState.pos.y = damp(camState.pos.y, camState.desiredPos.y, 6.5, dt);
+    camState.pos.z = damp(camState.pos.z, camState.desiredPos.z, 6.5, dt);
+    camState.look.x = damp(camState.look.x, camState.desiredLook.x, 7.5, dt);
+    camState.look.y = damp(camState.look.y, camState.desiredLook.y, 7.5, dt);
+    camState.look.z = damp(camState.look.z, camState.desiredLook.z, 7.5, dt);
+  }
   camera.position.copy(camState.pos);
   camera.lookAt(camState.look);
 
@@ -3897,6 +4396,10 @@ function animate(now) {
 
   // 가림 투명화
   updateOcclusion(dt);
+
+  // ① 빈자리 안내등 따뜻한 맥박 · ③ 음악 크로스페이드 진행
+  updateGuideLampPulse(elapsed);
+  updateAudioMix(now);
 
   // 시간대 보간
   updateTimeLerp(dt);
@@ -4037,6 +4540,10 @@ async function init() {
   camState.pos.copy(camState.desiredPos); camState.look.copy(camState.desiredLook);
   camera.position.copy(camState.pos); camera.lookAt(camState.look);
 
+  // ① 입장 시네마틱: 첫 방문이면 ~10초 투어(로더 뒤에서 바로 시작), 재방문이면 로더가 걷힐 때 1.7초 페이드
+  const startCine = startEntranceCinematic();
+  refreshReviewUI();
+
   bump(0.95);
   renderer.render(scene, camera);
   bump(1);
@@ -4045,7 +4552,10 @@ async function init() {
   setTimeout(() => {
     $('#loader').classList.add('fade');
     setTimeout(() => $('#loader').classList.add('hidden'), 500);
-    if (state.seat === null) {
+    if (startCine === 'soft') playSoftSettle();
+    if (cine.active) {
+      // 시네마틱 중에는 안내 토스트 없이 ‘건너뛰기’만 보여준다
+    } else if (state.seat === null) {
       showToast('바닥을 탭하거나 오른쪽 조이스틱으로 걸어 보세요 · 빈 창가 자리에 앉을 수 있어요', 4200);
     } else {
       showToast(`다시 오셨네요! 창가 ${state.seat + 1}번 내 자리를 저장해 두었어요`, 3600);
@@ -4077,10 +4587,23 @@ async function init() {
         rhythm: { isFocus: info.isFocus, remain: Math.round(info.remain) },
         friends: friends.map((f) => ({ type: f.doll.id, state: f.state, booth: f.booth, cushion: f.cushion, x: +f.pos.x.toFixed(2), z: +f.pos.z.toFixed(2) })),
         occludedCount,
-        audio: { paused: audioEl.paused, src: audioEl.currentSrc || audioEl.src, time: +audioEl.currentTime.toFixed(2), loop: audioEl.loop, readyState: audioEl.readyState },
+        audio: (() => { const ap = players[activePlayer]; return { paused: ap.paused, src: ap.currentSrc || ap.src, time: +ap.currentTime.toFixed(2), loop: ap.loop, readyState: ap.readyState, volume: +ap.volume.toFixed(2) }; })(),
+        audioVolumes: players.map((p) => +p.volume.toFixed(2)),
+        musicAuto: (() => {
+          const m = musicModeInfo();
+          return { enabled: m.auto, phase: m.phase, label: m.label, target: m.target, offDate: load(MUSIC_AUTO_OFF_KEY, ''), offToday: !m.auto, mixing: !!mix, mixTarget: mix ? mix.targetId : null, mixK: mix ? +clamp((performance.now() - mix.t0) / (mix.dur * 1000), 0, 1).toFixed(2) : null };
+        })(),
         ambientState: ambient.ctx ? ambient.ctx.state : 'none',
+        ambientGain: ambient.master ? +ambient.master.gain.value.toFixed(2) : 0,
         sheetsOpen: openSheetId,
         lessonUI: { subject: lessonUI.subject, view: lessonUI.view, step: lessonUI.step, guidedIdx: lessonUI.guidedIdx, reflection: lessonUI.reflection },
+        cinematic: { active: cine.active, kind: cine.kind, elapsed: cine.active ? +((cine.frozenT !== null ? cine.frozenT : (performance.now() - cine.t0) / 1000)).toFixed(2) : 0, dur: cine.dur, booth: cine.booth, seen: !!load(CINE_KEY, false), skipVisible: !$('#cineSkip').classList.contains('hidden'), returning: cine.returnT >= 0, softSettle: cine.softAt ? +((performance.now() - cine.softAt) / 1000).toFixed(2) : null },
+        guideBooth: world.guideBooth === undefined ? null : world.guideBooth,
+        guideLamp: world.guideBooth !== null && world.guideBooth !== undefined ? { emissive: +world.boothLampMats[world.guideBooth].emissiveIntensity.toFixed(2), spot: world.guideLampSpot ? +world.guideLampSpot.intensity.toFixed(2) : 0 } : null,
+        reviewQueue: JSON.parse(JSON.stringify(reviewQueue)),
+        dueReviews: dueReviewItems().map((it) => ({ id: it.id, subject: it.subject, step: it.step, idx: it.idx, label: it.label, stage: it.stage, badge: reviewBadgeOf(it.stage), due: it.due })),
+        reviewBannerVisible: $('#reviewBanner') ? !$('#reviewBanner').classList.contains('hidden') : false,
+        reviewBannerText: $('#reviewBanner') ? ($('#reviewBanner').textContent || '').replace(/\s+/g, ' ').trim() : '',
         webglInfo: renderer.info.render,
       };
     },
@@ -4089,6 +4612,25 @@ async function init() {
     teleport(x, z, ry) { player.pos.set(x, 0, z); player.path = []; player.pending = null; if (ry !== undefined) { player.ry = player.targetRy = ry; } resolveCollisions(player.pos); },
     setRhythmOffset(sec) { rhythmOffset.sec = sec; lastRhythmFocus = rhythmInfo().isFocus; syncFriendsToRhythm(true); updateLampStates(); tickRhythm(); },
     snapCamera() { computeDesiredCamera(); camState.pos.copy(camState.desiredPos); camState.look.copy(camState.desiredLook); camera.position.copy(camState.pos); camera.lookAt(camState.look); },
+    cinematic: {
+      skip() { endCinematic(true); },
+      start() { startFullCinematic(); },
+      setTime(sec) { if (cine.active) { cine.t0 = performance.now() - sec * 1000; applyCineCamera(sec); } },
+      freeze(sec) { if (cine.active) { cine.frozenT = clamp(sec, 0, CINE_FULL_DUR - 0.05); applyCineCamera(cine.frozenT); } },
+      unfreeze() { cine.frozenT = null; if (cine.active) cine.t0 = performance.now(); },
+      state() { return { active: cine.active, kind: cine.kind, elapsed: cine.active ? +((performance.now() - cine.t0) / 1000).toFixed(2) : 0, dur: cine.dur, booth: cine.booth, returning: cine.returnT >= 0, seen: !!load(CINE_KEY, false) }; },
+    },
+    review: {
+      queue() { return JSON.parse(JSON.stringify(reviewQueue)); },
+      due() { return dueReviewItems(); },
+      seedDue(itemId, stage) { const it = reviewQueue.find((x) => x.id === itemId); if (it) { it.stage = stage === undefined ? 0 : stage; it.due = dayKey(); saveReviewQueue(); } return JSON.parse(JSON.stringify(reviewQueue)); },
+      clear() { reviewQueue = []; saveReviewQueue(); },
+    },
+    music: {
+      autoState() { return musicModeInfo(); },
+      setAuto(on) { setAutoMusicEnabled(!!on); },
+      crossfade(id, dur) { return crossfadeTo(id, dur || MUSIC_AUTO_FADE, true); },
+    },
     jumpFriendsToRhythm() { syncFriendsToRhythm(true); updateLampStates(); },
     project(x, y, z) {
       const v = new THREE.Vector3(x, y, z).project(camera);

@@ -430,3 +430,63 @@ body.focus-mode #demoStrip,body.focus-mode .brand{opacity:.9}
   .chip{padding:0 10px;font-size:12px}
   .bar-btn{font-size:11.5px}
 }
+
+/* ---------- ① 입장 시네마틱 · 빈자리 안내등 ---------- */
+.cine-vignette{position:fixed;inset:0;z-index:22;pointer-events:none;
+  background:radial-gradient(115% 95% at 50% 46%,rgba(14,9,5,0) 55%,rgba(14,9,5,.48) 100%);
+  animation:cineVigIn .6s ease both}
+.cine-vignette.hidden{display:none}
+@keyframes cineVigIn{from{opacity:0}to{opacity:1}}
+.cine-skip{position:fixed;z-index:58;top:calc(env(safe-area-inset-top,0px) + 88px);left:50%;transform:translateX(-50%);
+  height:36px;padding:0 18px 0 15px;border-radius:999px;background:rgba(38,29,22,.8);color:#FFF6E8;font-size:12.5px;font-weight:800;
+  letter-spacing:.02em;border:1px solid rgba(255,240,215,.32);box-shadow:var(--shadow-sm);backdrop-filter:blur(8px);
+  display:inline-flex;align-items:center;gap:6px;animation:cineSkipIn .5s ease both}
+.cine-skip::before{content:"▸▸";font-size:9px;letter-spacing:-1px;opacity:.8}
+.cine-skip.hidden{display:none}
+.cine-skip:active{transform:translateX(-50%) scale(.95)}
+@keyframes cineSkipIn{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+.cine-fade{position:fixed;inset:0;z-index:75;pointer-events:none;opacity:0;background:#F6EFE2}
+.cine-fade.play{animation:cineFadeOut 1.75s ease-out both}
+@keyframes cineFadeOut{0%{opacity:1}100%{opacity:0}}
+body.cinematic #subbar,body.cinematic #bottombar,body.cinematic #joystick,body.cinematic #demoBadge{opacity:0;pointer-events:none}
+body.cinematic #subbar,body.cinematic #bottombar,body.cinematic #joystick{transition:opacity .4s ease}
+body.cinematic #toast{display:none}
+
+/* ---------- ② 1·3·7일 복습 큐 배지 ---------- */
+.review-banner{margin:1px 0 2px}
+.review-banner.hidden{display:none}
+.rb-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:var(--oak);margin-bottom:5px;letter-spacing:.02em}
+.rb-head b{color:var(--espresso)}
+.rb-list{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.rb-list::-webkit-scrollbar{display:none}
+.rb-chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 5px;border-radius:999px;background:#FFF8E9;
+  border:1px solid rgba(210,154,78,.5);box-shadow:0 2px 8px rgba(210,154,78,.12);font-size:11.5px;font-weight:700;color:#4a3d33;white-space:nowrap}
+.rb-chip:active{transform:scale(.97)}
+.rb-label{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rb-badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:linear-gradient(180deg,#E7B36A,#CE9248);
+  color:#2A1C0D;font-size:10.5px;font-weight:800;letter-spacing:.01em;white-space:nowrap;flex:none}
+.lq-kicker .rb-badge{margin-left:6px}
+.q-head .rb-badge{margin-left:auto}
+.due-dot{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 4px;border-radius:999px;
+  background:#2A1C0D;color:#F7D9A6;font-size:10px;font-weight:800;margin-left:4px}
+.due-dot.hidden{display:none}
+
+/* ---------- ③ 집중/휴식 자동 크로스페이드 음악 모드 ---------- */
+.music-auto-bar{background:var(--cream2);border-radius:16px;padding:10px 12px;margin-bottom:12px;box-shadow:inset 0 0 0 1px var(--line)}
+.mab-top{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.mab-note{margin:7px 0 0;font-size:11px;line-height:1.5;color:var(--muted);font-weight:600}
+.mp-mode{flex:none;height:20px;padding:0 7px;border-radius:999px;display:inline-flex;align-items:center;font-size:9.5px;font-weight:800;
+  letter-spacing:.01em;white-space:nowrap;background:rgba(231,179,106,.2);color:#F7D9A6;border:1px solid rgba(231,179,106,.35)}
+.mp-mode.break{background:rgba(143,167,136,.24);color:#D8E8D2;border-color:rgba(143,167,136,.4)}
+.mp-mode.manual{background:rgba(255,246,232,.1);color:rgba(255,246,232,.78);border-color:rgba(255,246,232,.22)}
+.music-mode-badge{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:11px;font-weight:800;
+  background:#FFF1D6;color:#7A4E1E;border:1px solid rgba(210,154,78,.45);white-space:nowrap}
+.music-mode-badge.break{background:#E6F0E2;color:#3C5A36;border-color:rgba(110,139,99,.4)}
+.music-mode-badge.manual{background:#EFE7DA;color:#6b5c4e;border-color:var(--line)}
+.auto-chip{height:30px;padding:0 12px;border-radius:999px;background:#fff;color:#5b4c40;font-size:11px;font-weight:800;
+  box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap;flex:none}
+.auto-chip.on{background:var(--espresso);color:#FFF6E8;box-shadow:none}
+@media (max-width:430px){
+  .mp-title{max-width:96px}
+  .mp-mode{font-size:9px;padding:0 5px}
+}
