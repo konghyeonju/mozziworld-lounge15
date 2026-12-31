@@ -1015,20 +1015,40 @@ function skyCanvas(kind) {
   return c;
 }
 function skylightGlassCanvas() {
-  const c = makeCanvas(1024, 1024), g = c.getContext('2d');
-  g.clearRect(0, 0, 1024, 1024);
-  // 옅은 하늘빛 유리
-  g.fillStyle = 'rgba(198,224,246,0.30)'; g.fillRect(0, 0, 1024, 1024);
-  // 비스듬한 반사 광택(유리 느낌)
+  const N = 1024;
+  const c = makeCanvas(N, N), g = c.getContext('2d');
+  g.clearRect(0, 0, N, N);
+  // 1) 아주 옅은 하늘빛 유리 — 거의 투명해 하늘이 그대로 비친다
+  g.fillStyle = 'rgba(200,226,250,0.10)'; g.fillRect(0, 0, N, N);
+  // 2) 비스듬한 반사 광택(유리 느낌) — 가는 빛줄기 네 개
   const sheen = (x, wd, a) => {
     const lg = g.createLinearGradient(x, 0, x + wd, 0);
     lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, `rgba(255,255,255,${a})`); lg.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = lg;
-    g.save(); g.translate(512, 512); g.rotate(-0.62); g.translate(-512, -512);
+    g.save(); g.translate(N / 2, N / 2); g.rotate(-0.62); g.translate(-N / 2, -N / 2);
     g.fillRect(x - 600, -260, wd, 1700);
     g.restore();
   };
-  sheen(160, 96, 0.24); sheen(300, 26, 0.18); sheen(620, 140, 0.2);
+  sheen(150, 120, 0.7); sheen(300, 34, 0.5); sheen(610, 190, 0.6); sheen(845, 46, 0.38);
+  // 3) 테두리 안쪽의 은은한 빛 번짐 — 유리 가장자리 반사
+  const edge = 90;
+  const eg = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+    const lg = g.createLinearGradient(x0, y0, x1, y1);
+    lg.addColorStop(0, 'rgba(255,255,255,0.5)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = lg; g.fillRect(rx, ry, rw, rh);
+  };
+  eg(0, 0, 0, edge, 0, 0, N, edge);
+  eg(0, N, 0, N - edge, 0, N - edge, N, edge);
+  eg(0, 0, edge, 0, 0, 0, edge, N);
+  eg(N, 0, N - edge, 0, N - edge, 0, edge, N);
+  // 4) 머리카락처럼 가는 유리 이음선(큰 판유리 9장) — 인장 리본 위치와 나란히, 아주 희미하게
+  const S = SKYLIGHT, u1 = (-3.3 - S.x0) / (S.x1 - S.x0), u2 = 1 - u1;
+  g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 2.5;
+  for (const u of [u1, u2]) { g.beginPath(); g.moveTo(N * u, 0); g.lineTo(N * u, N); g.stroke(); }
+  for (const v of [1 / 3, 2 / 3]) { g.beginPath(); g.moveTo(0, N * v); g.lineTo(N, N * v); g.stroke(); }
+  g.strokeStyle = 'rgba(110,140,175,0.3)'; g.lineWidth = 1;
+  for (const u of [u1, u2]) { g.beginPath(); g.moveTo(N * u + 2, 0); g.lineTo(N * u + 2, N); g.stroke(); }
+  for (const v of [1 / 3, 2 / 3]) { g.beginPath(); g.moveTo(0, N * v + 2); g.lineTo(N, N * v + 2); g.stroke(); }
   return c;
 }
 function buildSkylight() {
@@ -1043,31 +1063,28 @@ function buildSkylight() {
   add(new THREE.BoxGeometry(S.x0 + 13.2, 0.38, d), MAT.cornice, (-13.2 + S.x0) / 2, Hc - 0.19, cz);
   add(new THREE.BoxGeometry(13.2 - S.x1, 0.38, d), MAT.cornice, (13.2 + S.x1) / 2, Hc - 0.19, cz);
 
-  // 2) 스카이라이트 테두리 몰딩(크림 코니스) + 얇은 목재 트림
+  // 2) 스카이라이트 테두리 몰딩 — 크림 코니스 아치트라브 + 얇은 청동 트림으로 벽과 빈틈없이 마감
   const cw = 0.5, ch = 0.46;
   add(new THREE.BoxGeometry(w + cw * 2, ch, cw), MAT.cream, cx, Hc - ch / 2, S.z0 - cw / 2);
   add(new THREE.BoxGeometry(w + cw * 2, ch, cw), MAT.cream, cx, Hc - ch / 2, S.z1 + cw / 2);
   add(new THREE.BoxGeometry(cw, ch, d), MAT.cream, S.x0 - cw / 2, Hc - ch / 2, cz);
   add(new THREE.BoxGeometry(cw, ch, d), MAT.cream, S.x1 + cw / 2, Hc - ch / 2, cz);
-  const tw = 0.22, th = 0.3;
+  const tw = 0.14, th = 0.2;
   add(new THREE.BoxGeometry(w + tw * 2, th, tw), MAT.skyFrame, cx, Hc - th / 2, S.z0 + tw / 2);
   add(new THREE.BoxGeometry(w + tw * 2, th, tw), MAT.skyFrame, cx, Hc - th / 2, S.z1 - tw / 2);
   add(new THREE.BoxGeometry(tw, th, d), MAT.skyFrame, S.x0 + tw / 2, Hc - th / 2, cz);
   add(new THREE.BoxGeometry(tw, th, d), MAT.skyFrame, S.x1 - tw / 2, Hc - th / 2, cz);
 
-  // 3) 창살(래프터) 격자 — 얇고 또렷한 목재-청동 빛살
-  for (let i = 1; i < S.cols; i++) {
-    const x = S.x0 + w * i / S.cols;
-    add(new THREE.BoxGeometry(0.14, 0.32, d), MAT.skyFrame, x, Hc - 0.16, cz);
+  // 3) 통유리 지붕 — 창살 격자·굵은 들보 없이 활짝 트인 하늘.
+  //    머리카락처럼 가는 인장 리본 2개만 ±3.3m에 z 방향으로 걸치고,
+  //    펜던트 조명 6개의 줄은 이 리본 아래에 매달린다.
+  for (const rx of [-3.3, 3.3]) {
+    add(new THREE.BoxGeometry(0.05, 0.1, d), MAT.skyFrame, rx, Hc - 0.05, cz);
+    for (const rz of [S.z0 + 0.09, S.z1 - 0.09]) add(new THREE.BoxGeometry(0.14, 0.15, 0.2), MAT.brass, rx, Hc - 0.05, rz);
   }
-  for (let j = 1; j < S.rows; j++) {
-    const z = S.z0 + d * j / S.rows;
-    add(new THREE.BoxGeometry(w, 0.2, 0.13), MAT.skyFrame, cx, Hc - 0.10, z);
-  }
-  add(new THREE.BoxGeometry(0.32, 0.42, d), MAT.skyFrame, cx, Hc - 0.21, cz);   // 가운데 굵은 들보
 
-  // 4) 유리 판 — 하늘빛 + 은은한 반사 광택
-  const glassMat = new THREE.MeshBasicMaterial({ map: canvasTex(skylightGlassCanvas()), transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+  // 4) 유리 판 — 거의 투명한 판유리 한 장 + 은은한 반사 광택
+  const glassMat = new THREE.MeshBasicMaterial({ map: canvasTex(skylightGlassCanvas()), transparent: true, opacity: 0.09, depthWrite: false, side: THREE.DoubleSide });
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, d), glassMat);
   glass.rotation.x = Math.PI / 2;
   glass.position.set(cx, Hc + 0.015, cz);
@@ -1165,8 +1182,8 @@ function buildWorld() {
   }
 
   /* ---- 북쪽 창벽 + 창밖 배경 ----
-   * 전망 특화: 좁은 7개 아치 창 → 3개의 넓은 파노라마 아치 창 (가운데 8.65m · 좌우 6.48m).
-   * 창살은 가늘게, 세로 기둥은 부스 칸막이 사이(±4.5m)에만 세우고 가로대는 최소화했다. */
+   * 클래식 7개 높은 아치 창: 부스 7칸(BOOTH_X)마다 세로 창살·가로살·아치 살대가 있는
+   * 좁고 높은 아치 창 7개와 사이 기둥 8개(±1.5·±4.5·±7.5·±10.5m). */
   const wallZ = -13.2;
   // 창 아래 벽( sill 1.0 )
   let w = new THREE.Mesh(new THREE.BoxGeometry(26, 1.0, 0.4), MAT.plaster);
@@ -1177,59 +1194,54 @@ function buildWorld() {
   w = new THREE.Mesh(new THREE.BoxGeometry(26, 0.55, 0.4), MAT.plaster);
   w.position.set(0, 8.725, wallZ); scene.add(w);
   // 좌우 모서리 벽
-  for (const [x0, x1] of [[-13, -11.15], [11.15, 13]]) {
+  for (const [x0, x1] of [[-13, -10.775], [10.775, 13]]) {
     const cw = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 7.45, 0.4), MAT.plaster);
     cw.position.set((x0 + x1) / 2, 1.0 + 7.45 / 2, wallZ); scene.add(cw);
   }
-  // 창 사이의 가는 기둥 2개 (부스 칸막이 사이 ±4.5m → 칸막이와 겹치지 않게 정렬)
-  for (const px of [-4.5, 4.5]) {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.35, 7.45, 0.42), MAT.plaster);
+  // 사이 기둥(pilaster)
+  for (const px of [-10.5, -7.5, -4.5, -1.5, 1.5, 4.5, 7.5, 10.5]) {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, 7.45, 0.46), MAT.plaster);
     col.position.set(px, 1.0 + 7.45 / 2, wallZ); scene.add(col);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.52), MAT.wainscot);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.26, 0.56), MAT.wainscot);
     base.position.set(px, 1.13, wallZ); scene.add(base);
   }
-  // 넓은 아치 창 3개 (가운데 8.65m · 좌우 6.475m, 아치 꼭대기 8.45m)
-  const NORTH_BAYS = [
-    { bx: -7.9125, hw: 3.2375 },
-    { bx: 0, hw: 4.325 },
-    { bx: 7.9125, hw: 3.2375 },
-  ];
-  for (const bay of NORTH_BAYS) {
-    const bx = bay.bx, hw = bay.hw, spring = 8.45 - hw;
-    // 베이(창틀 받침)
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 0.1, 0.1, 0.5), MAT.oak);
+  // 베이(창틀 받침)
+  for (let i = 0; i < 7; i++) {
+    const bx = BOOTH_X[i];
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 0.5), MAT.oak);
     sill.position.set(bx, 1.0, -12.85); scene.add(sill);
     // 스팬드럴 (아치 위 모서리 채움)
     const shape = new THREE.Shape();
-    shape.moveTo(bx - hw, spring);
-    shape.lineTo(bx - hw, 8.45);
-    shape.lineTo(bx + hw, 8.45);
-    shape.lineTo(bx + hw, spring);
-    shape.absarc(bx, spring, hw, 0, Math.PI, false);
-    const span = new THREE.Mesh(new THREE.ShapeGeometry(shape, 40), MAT.plaster);
+    shape.moveTo(bx - 1.25, 7.2);
+    shape.lineTo(bx - 1.25, 8.45);
+    shape.lineTo(bx + 1.25, 8.45);
+    shape.lineTo(bx + 1.25, 7.2);
+    shape.absarc(bx, 7.2, 1.25, 0, Math.PI, false);
+    const span = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), MAT.plaster);
     span.position.z = -13.0; scene.add(span);
-    // 유리 (바닥 받침부터 아치 천장까지 꽉 찬 파노라마 한 장)
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 7.45), MAT.glass);
+    // 유리
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 7.45), MAT.glass);
     glass.position.set(bx, 1.0 + 7.45 / 2, -13.02); scene.add(glass);
-    // 창틀 (가는 나무살 — 가로대는 아래 받침과 아치 시작점에만, 세로살 없음)
+    // 창틀 (나무)
+    const frameParts = [];
     const addBox = (w2, h2, d2, px, py, pz, mat) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), mat || MAT.frameDark);
-      m.position.set(px, py, pz); scene.add(m); return m;
+      m.position.set(px, py, pz); scene.add(m); frameParts.push(m); return m;
     };
-    addBox(0.1, spring - 1.0, 0.16, bx - hw + 0.05, 1.0 + (spring - 1.0) / 2, -13.0);
-    addBox(0.1, spring - 1.0, 0.16, bx + hw - 0.05, 1.0 + (spring - 1.0) / 2, -13.0);
-    addBox(hw * 2, 0.075, 0.14, bx, 1.05, -13.0);
-    addBox(hw * 2, 0.09, 0.14, bx, spring, -13.0);
+    addBox(0.1, 6.2, 0.16, bx - 1.2, 4.1, -13.0);
+    addBox(0.1, 6.2, 0.16, bx + 1.2, 4.1, -13.0);
+    addBox(0.075, 6.2, 0.12, bx, 4.1, -13.0);
+    for (const ty of [1.05, 2.9, 5.0, 7.2]) addBox(2.5, 0.075, 0.14, bx, ty, -13.0);
     // 아치 링
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(hw, 0.08, 8, 40, Math.PI), MAT.frameDark);
-    arch.position.set(bx, spring, -13.0); scene.add(arch);
-    for (const ang of [Math.PI * 0.25, Math.PI * 0.75]) {
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.05, hw, 0.1), MAT.frameDark);
-      spoke.position.set(bx + Math.cos(ang) * hw * 0.5, spring + Math.sin(ang) * hw * 0.5, -13.0);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.06, 8, 28, Math.PI), MAT.frameDark);
+    arch.position.set(bx, 7.2, -13.0); scene.add(arch);
+    for (const ang of [Math.PI * 0.25, Math.PI * 0.5, Math.PI * 0.75]) {
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.2, 0.1), MAT.frameDark);
+      spoke.position.set(bx + Math.cos(ang) * 0.6, 7.2 + Math.sin(ang) * 0.6, -13.0);
       spoke.rotation.z = ang - Math.PI / 2; scene.add(spoke);
     }
   }
-  // 창밖 배경 — 넓은 아치 3개 뒤로 이음새 없는 하나의 원통형 파노라마
+  // 창밖 배경 — 베이 7개로 자르지 않은 하나의 이음새 없는 원통형 파노라마
   {
     const bgMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
     const bgMesh = new THREE.Mesh(backdropArcGeometry(BACKDROP.radius, BACKDROP.halfAngle, BACKDROP.y0, BACKDROP.y1, BACKDROP.segs), bgMat);
@@ -1348,8 +1360,11 @@ function buildWorld() {
   for (const px of [-3.3, 3.3]) {
     for (const pz of [-5.6, 0.8, 6.6]) {
       const g = new THREE.Group();
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 2.5, 6), MAT.black);
-      cord.position.y = 7.75; g.add(cord);
+      // 줄은 x=±3.3 인장 리본 아래(y 8.88)에 작은 황동 로제트로 고정된다
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 2.38, 6), MAT.black);
+      cord.position.y = 7.69; g.add(cord);
+      const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.044, 0.06, 12), MAT.brass);
+      rose.position.y = 8.85; g.add(rose);
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.14, 14), MAT.brass);
       cap.position.y = 6.46; g.add(cap);
       const bulbMat = new THREE.MeshStandardMaterial({ color: 0xFFF3DA, roughness: 0.4, emissive: 0xFFD181, emissiveIntensity: 1.3 });
@@ -3506,9 +3521,9 @@ function autoTimeKey() {
 function effectiveTime() { return state.timeMode === 'auto' ? autoTimeKey() : state.timeMode; }
 function timeLabel(t) { return t === 'day' ? '낮' : t === 'sunset' ? '노을' : '밤'; }
 const TIME_PRESET = {
-  day: { hemiSky: 0xFFF2DC, hemiGround: 0x6E533C, hemiInt: 0.5, dir: 0xFFEBCF, dirInt: 0.52, amb: 0.11, bg: 0xBFD3E6, backTint: 0xFFFFFF, lightsOp: 0.0, pendant: 1.05, lamp: 1.0, glassOp: 0.55, skyDay: 1, skySunset: 0, skyNight: 0 },
-  sunset: { hemiSky: 0xFFBE85, hemiGround: 0x5E4132, hemiInt: 0.5, dir: 0xFF9455, dirInt: 0.85, amb: 0.1, bg: 0xE3A070, backTint: 0xFFB98C, lightsOp: 0.32, pendant: 1.8, lamp: 1.2, glassOp: 0.5, skyDay: 0, skySunset: 1, skyNight: 0 },
-  night: { hemiSky: 0x3C4C78, hemiGround: 0x1E1610, hemiInt: 0.33, dir: 0x9DB2EE, dirInt: 0.26, amb: 0.085, bg: 0x111829, backTint: 0x50609A, lightsOp: 0.95, pendant: 2.4, lamp: 1.5, glassOp: 0.3, skyDay: 0, skySunset: 0, skyNight: 1 },
+  day: { hemiSky: 0xFFF2DC, hemiGround: 0x6E533C, hemiInt: 0.5, dir: 0xFFEBCF, dirInt: 0.52, amb: 0.11, bg: 0xBFD3E6, backTint: 0xFFFFFF, lightsOp: 0.0, pendant: 1.05, lamp: 1.0, glassOp: 0.09, skyDay: 1, skySunset: 0, skyNight: 0 },
+  sunset: { hemiSky: 0xFFBE85, hemiGround: 0x5E4132, hemiInt: 0.5, dir: 0xFF9455, dirInt: 0.85, amb: 0.1, bg: 0xE3A070, backTint: 0xFFB98C, lightsOp: 0.32, pendant: 1.8, lamp: 1.2, glassOp: 0.08, skyDay: 0, skySunset: 1, skyNight: 0 },
+  night: { hemiSky: 0x3C4C78, hemiGround: 0x1E1610, hemiInt: 0.33, dir: 0x9DB2EE, dirInt: 0.26, amb: 0.085, bg: 0x111829, backTint: 0x50609A, lightsOp: 0.95, pendant: 2.4, lamp: 1.5, glassOp: 0.11, skyDay: 0, skySunset: 0, skyNight: 1 },
 };
 const timeState = { cur: null, target: null };
 function clonePreset(p) {
