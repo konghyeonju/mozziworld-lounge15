@@ -110,6 +110,7 @@
           <li>바닥을 탭하거나 <b>하단 장소 칩</b>으로 이동해요.</li>
           <li>화면을 드래그하면 캐릭터 중심으로 <b>360도</b> 둘러봐요.</li>
           <li>빈 창가 자리를 탭하면 앉아서 스탠드가 켜져요.</li>
+          <li>힐링 서클 <b>빈백을 탭</b>하면 폭신하게 앉아 모닥불 앞에서 쉬어요. 휴식(2분 힐링) 시간엔 <b>🔥 불멍 모드</b> 칩이 떠요.</li>
         </ul>
       </div>
       <div class="sec">
@@ -167,9 +168,12 @@
       <div id="musicAutoBar" class="music-auto-bar">
         <div class="mab-top">
           <span id="musicModeBadge" class="music-mode-badge">자동 · 집중 모드</span>
-          <button id="musicAutoChip" class="auto-chip on" type="button" aria-pressed="true">자동 모드 켜짐 ✓</button>
+          <div class="mab-chips">
+            <button id="musicAutoChip" class="auto-chip on" type="button" aria-pressed="true">자동 모드 켜짐 ✓</button>
+            <button id="soundMuteChip" class="auto-chip on" type="button" aria-pressed="false">🔇 소리 끄기</button>
+          </div>
         </div>
-        <p class="mab-note">집중 15분엔 ‘모던록 피아노 인트로’, 2분 힐링엔 ‘모찌 모던록 송’이 1.5초에 걸쳐 부드럽게 바뀌어요. 곡을 직접 고르면 그날은 수동 모드가 돼요.</p>
+        <p class="mab-note">집중 15분엔 ‘모던록 피아노 인트로’, 2분 힐링엔 ‘모찌 모던록 송’이 1.5초에 걸쳐 부드럽게 바뀌어요. 곡을 직접 고르면 그날은 수동 모드가 돼요. 힐링 서클 빈백에 앉으면 장작 타는 소리와 밤 벌레 소리가 낮게 깔리고, ‘소리 끄기’로 함께 잠글 수 있어요.</p>
       </div>
       <div id="trackList" class="track-list"></div>
     </div>
@@ -247,6 +251,32 @@
 <!-- 조용히 집중 : 나가기 버튼 -->
 <button id="focusExit" class="focus-exit hidden" type="button">조용히 집중 마치기</button>
 <div id="focusVignette" class="focus-vignette hidden"></div>
+
+<!-- ⑤ 힐링 서클 불멍 모드 : 휴식 시간에 빈백에 앉아 있으면 뜨는 칩 -->
+<button id="fireGazeChip" class="fire-gaze-chip hidden" type="button" aria-label="불멍 모드 켜기"><span class="fg-emo">🔥</span>불멍 모드</button>
+<div id="fireGazeUI" class="fire-gaze-ui hidden" aria-label="불멍 모드">
+  <div class="gaze-vignette" aria-hidden="true"></div>
+  <button id="gazeExit" class="gaze-exit" type="button">나가기</button>
+  <div id="gazeMsg" class="gaze-msg hidden" role="status" aria-live="polite"></div>
+  <div class="gaze-dock">
+    <div class="gaze-stick" id="gazeStick" aria-hidden="true">
+      <i class="gaze-stick-rod"></i>
+      <span class="gaze-mallow" id="gazeMallow" data-stage="white"></span>
+      <i class="gaze-spark"></i>
+    </div>
+    <div class="gaze-ctl">
+      <div class="gaze-btns">
+        <button id="gazeRoast" class="gaze-btn primary" type="button">🔥 굽기</button>
+        <button id="gazeShake" class="gaze-btn" type="button">흔들기</button>
+      </div>
+      <div class="gaze-gauge"><i id="gazeGaugeFill"></i></div>
+      <div class="gaze-stage" id="gazeStage">아직 하얗고 말랑해요</div>
+    </div>
+  </div>
+  <button id="gazeCheer" class="gaze-cheer" type="button" aria-label="응원 한마디 바꾸기">
+    <span class="gc-fire">🔥</span><span id="gazeCheerText">타닥타닥… 지금은 아무것도 안 해도 괜찮아</span>
+  </button>
+</div>
 
 <!-- WebGL 미지원 폴백 -->
 <div id="webglError" class="overlay hidden">

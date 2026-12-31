@@ -37,9 +37,19 @@
 3D 엔진
 - vendor/three.min.js — Three.js r144 (MIT License) 로컬 번들 (외부 CDN 없음)
 
+힐링 서클 모닥불 · 빈백 (전부 자체 제작 / 코드로 실시간 생성)
+- 돌링 · 장작 · 숯 · 빈백 쿠션: Three.js 지오메트리로 구성
+- 불꽃: 자체 작성한 THREE.ShaderMaterial(정점 일렁임 · 색 그라디언트 · 가산 혼합) 6겹
+- 불티: 46개의 위로 떠오르는 포인트 파티클 + 깜빡이는 것불 PointLight(시간대 낮·노을·밤 연동)
+- 장작 타는 소리 · 밤 벌레 소리: Web Audio API 로 실시간 합성 (파일 없음, 오프라인 동작)
+  · 필터된 노이즈 팝(타닥) + 저역 우르르 + 빈벌레 짧은 펄스(밤에 강하게 · 낮엔 꺼짐)
+- '불멍 모드'(휴식 시간 한정): 칩 · HUD 숨김 · 모닥불 궤도 카메라 · 마시멜로 굽기(흰→크림→황금→토스트→숯)
+  마시멜로 · 막대기 · 게이지 모두 CSS 도형(이미지 없음)
+
 저장 데이터 (localStorage, 기기 안에만)
 - lounge15_character / window / timeMode / seat / props / postitColor / postitIdx / nickname / lessons
 - lounge15_seen_cinematic_v1 — 첫 입장 시네마틱을 봤는지 (재방문이면 1.7초 페이드로 축소)
 - lounge15_review_queue_v1 / lounge15_review_mastered_v1 — 틀린 문제 복습 큐 (D+1 → D+3 → D+7 → 마스터)
 - lounge15_music_auto_off_date — 그날 곡을 직접 골랐다면 그 날짜(YYYY-MM-DD), 그날은 자동 전환(수동 모드)을 끔
+- '소리 끄기'(state.soundOff)는 저장하지 않는 임시 상태 — 다음 입장엔 기본으로 소리가 켜져 있어요
 - 실명·학교·연락처를 받지 않으며, 자유 채팅·DM·랭킹·카메라·마이크가 없습니다.

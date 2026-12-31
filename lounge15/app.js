@@ -374,6 +374,8 @@ const state = {
   musicTrack: null,
   musicPlaying: false,
   musicPanelOpen: false,
+  fireGaze: false,        // ⑤ 휴식 시간 한정 '불멍 모드'
+  soundOff: false,        // '소리 끄기' 토글(미니 플레이어 ✕ · 음악 코너 소리 끄기 칩) — 모닥불 소리도 함께 잠깐 멈춘다
 };
 if (!CHARACTERS.some((c) => c.id === state.character)) state.character = 'mozzi';
 if (!WINDOWS.some((w) => w.id === state.windowId)) state.windowId = 'paris';
@@ -468,6 +470,7 @@ function tickRhythm() {
     lastRhythmFocus = info.isFocus;
     onRhythmChange(info.isFocus);
   }
+  updateFireGazeChip();
 }
 
 /* ---- 설정 ---- */
@@ -577,7 +580,7 @@ function renderBottombar() {
     }
   } else if (mode === 'rest') {
     bar.innerHTML = `<div class="bar-capsule">
-      <div class="bar-status"><span class="bs-dot"></span>쿠션에 앉아 쉬는 중 · 4·4·4 호흡으로 숨을 고르세요</div>
+      <div class="bar-status"><span class="bs-dot"></span>모닥불 앞 빈백에 앉아 쉬는 중 · 4·4·4 호흡으로 숨을 고르세요</div>
       <div class="bar-btns">
         <button class="bar-btn primary" data-heal="breath" type="button">호흡 가이드</button>
         <button class="bar-btn" data-heal="cheer" type="button">응원 카드</button>
@@ -616,6 +619,7 @@ function renderBottombar() {
   // 힐링 서클 위에서는 하단 바가 두 줄로 높아지므로 오른쪽 조이스틱을 그 위로 올린다
   document.body.classList.toggle('bar-tall', mode === 'nearCircle');
   layoutMiniPlayer();
+  if (typeof updateFireGazeChip === 'function') updateFireGazeChip();
 }
 
 function curLessonSummary() {
@@ -648,6 +652,7 @@ const BOARD = { x: 9.4, z: 1.0 };
 const MUSIC = { x: -9.4, z: 1.0 };
 const colliders = [
   { x: 0, z: -3.0, r: 0.85 },             // 나무
+  { x: 0, z: 0.5, r: 0.86 },              // ① 가운데 모닥불 (돌링 밖으로 지나가게)
   { x: MUSIC.x, z: MUSIC.z, r: 1.35 },    // 피아노
   { x: BOARD.x, z: BOARD.z, r: 1.35 },    // 수업 보드
   { x: 2.9, z: -2.4, r: 0.32 },           // 조명
@@ -1128,7 +1133,311 @@ const world = {
   bubbles: [],
   lights: null,
   skylight: null,
+  campfire: null,       // ① 모닥불 (돌링 · 장작 · 불꽃 셰이더 · 불티 · 포인트 라이트)
+  cushionSquish: [],    // ② 빈백 쿠션별 스프링 { x(눌린 정도), v, target }
+  shelfMats: [],        // ④ 밤에 가라앉는 책장 재질
 };
+
+/* ------------------------------------------------------------------ *
+ * 5.5 ①·② 힐링 서클 — 모닥불 · 빈백 쿠션
+ *  ① 돌링 + 장작 + 셰이더 불꽃 + 불티 파티클 + 따뜻한 포인트 라이트
+ *  ② 폭신한 빈백 + 푹 꺼지는 스쿼시 스프링 + 기대어 앉는 자세 · 휴식 마이크로 모션
+ * ------------------------------------------------------------------ */
+const SPARK_N = 46;
+const FLAME_VERT = [
+  'uniform float uTime; uniform float uSeed;',
+  'varying float vH; varying float vAng;',
+  'void main() {',
+  '  vec3 p = position;',
+  '  float h = clamp(p.y, 0.0, 1.0);',
+  '  vH = h; vAng = uv.x * 6.28318;',
+  '  float sw = sin(uTime * 5.6 + uSeed + h * 5.0) * 0.12 + sin(uTime * 9.4 + uSeed * 1.7 + h * 9.0) * 0.05;',
+  '  p.x += sw * h * h;',
+  '  p.z += cos(uTime * 4.3 + uSeed * 0.7 + h * 4.0) * 0.075 * h * h;',
+  '  float pinch = 1.0 - 0.36 * h * h;',
+  '  p.x *= pinch; p.z *= pinch;',
+  '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);',
+  '}',
+].join('\n');
+const FLAME_FRAG = [
+  'uniform float uTime; uniform float uSeed; uniform vec3 uColA; uniform vec3 uColB; uniform float uAlpha;',
+  'varying float vH; varying float vAng;',
+  'void main() {',
+  '  float n = 0.5 + 0.5 * sin(vAng * 3.0 + uTime * 7.0 + uSeed + vH * 9.0);',
+  '  float n2 = 0.5 + 0.5 * sin(vAng * 5.0 - uTime * 5.3 + uSeed * 1.3 - vH * 6.0);',
+  '  float body = smoothstep(0.0, 0.09, vH) * (1.0 - smoothstep(0.46 + 0.22 * n, 1.0, vH));',
+  '  float streak = 0.70 + 0.30 * n * n2;',
+  '  float a = clamp((body * streak + body * 0.16 * n) * uAlpha, 0.0, 1.0);',
+  '  vec3 col = mix(uColB, uColA, smoothstep(0.12, 0.92, vH + (n - 0.5) * 0.28));',
+  '  gl_FragColor = vec4(col * (0.70 + 0.30 * streak), a);',
+  '}',
+].join('\n');
+
+let _campGlowTex = null, _campSparkTex = null;
+function campGlowTex() {
+  if (_campGlowTex) return _campGlowTex;
+  const c = makeCanvas(128, 128), g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,238,196,1)');
+  grd.addColorStop(0.26, 'rgba(255,190,112,0.72)');
+  grd.addColorStop(0.56, 'rgba(255,132,54,0.28)');
+  grd.addColorStop(1, 'rgba(255,110,40,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  _campGlowTex = new THREE.CanvasTexture(c); _campGlowTex.encoding = THREE.sRGBEncoding;
+  return _campGlowTex;
+}
+function campSparkTex() {
+  if (_campSparkTex) return _campSparkTex;
+  const c = makeCanvas(64, 64), g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,248,220,1)');
+  grd.addColorStop(0.3, 'rgba(255,214,130,0.9)');
+  grd.addColorStop(0.62, 'rgba(255,140,50,0.4)');
+  grd.addColorStop(1, 'rgba(255,110,30,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  _campSparkTex = new THREE.CanvasTexture(c); _campSparkTex.encoding = THREE.sRGBEncoding;
+  return _campSparkTex;
+}
+
+/* ② 폭신한 빈백 쿠션 8개 — 크림 · 테라코타 · 세이지 · 머스터드의 둥근 몬드 + 등받침 + 옷솔기 스티치 */
+function buildBeanbags() {
+  const plushMats = [
+    std(0xD18C65, 0.97),   // 테라코타
+    std(0x9EB595, 0.97),   // 세이지
+    std(0xF3E7D0, 0.97),   // 크림
+    std(0xE2B665, 0.97),   // 머스터드
+  ];
+  const threadMat = std(0xB07C52, 0.95);
+  const stitchGeo = new THREE.BoxGeometry(0.055, 0.016, 0.014);
+  const stitchDummy = new THREE.Object3D();
+  for (let i = 0; i < 8; i++) {
+    const c = cushionPos(i);
+    const g = new THREE.Group();
+    const mat = plushMats[i % 4];
+    const stitchInst = new THREE.InstancedMesh(stitchGeo, threadMat, 10);
+    // 바닥에 퍼진 아랫도리 (주름)
+    const skirt = new THREE.Mesh(new THREE.SphereGeometry(0.70, 26, 14), mat);
+    skirt.scale.set(1.06, 0.26, 1.06); skirt.position.y = 0.08; g.add(skirt);
+    // 볼록한 본체
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.66, 30, 22), mat);
+    body.scale.set(1.02, 0.62, 1.02); body.position.y = 0.26; g.add(body);
+    // 등받침 (뒤 = 로컬 -z, 모닥불 쪽이 +z)
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.47, 24, 18), mat);
+    back.scale.set(1.06, 0.92, 0.62); back.position.set(0, 0.50, -0.30); back.rotation.x = -0.22; g.add(back);
+    // 앉는 자리의 둥근 쿠션 홈
+    const seat = new THREE.Mesh(new THREE.SphereGeometry(0.40, 22, 12), mat);
+    seat.scale.set(0.96, 0.15, 0.96); seat.position.set(0, 0.535, 0.12); g.add(seat);
+    // 옷솔기 링 + 실밥 스티치
+    const seam = new THREE.Mesh(new THREE.TorusGeometry(0.667, 0.014, 6, 44), threadMat);
+    seam.rotation.x = Math.PI / 2; seam.position.y = 0.30; g.add(seam);
+    for (let k = 0; k < 10; k++) {
+      const a2 = (k / 10) * Math.PI * 2 + i * 0.31;
+      // 스티치 10바늘은 인스턴스 한 번에 그린다 (드로우콜 절약)
+      stitchDummy.position.set(Math.sin(a2) * 0.70, 0.30, Math.cos(a2) * 0.70);
+      stitchDummy.rotation.set(0, a2, 0);
+      stitchDummy.scale.set(1, 1, 1);
+      stitchDummy.updateMatrix();
+      stitchInst.setMatrixAt(k, stitchDummy.matrix);
+    }
+    stitchInst.instanceMatrix.needsUpdate = true;
+    stitchInst.frustumCulled = false;
+    g.add(stitchInst);
+    // 바닥 그림자
+    const sh = blobShadow(0.84); sh.position.y = 0.015; g.add(sh);
+    g.position.set(c.x, 0, c.z); g.rotation.y = c.ry;
+    scene.add(g);
+    // 탭용 히트박스
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.95, 12), hitMat());
+    hit.position.set(c.x, 0.5, c.z);
+    hit.userData = { type: 'cushion', index: i };
+    scene.add(hit); interactables.push(hit);
+    world.cushionMeshes.push(g);
+    world.cushionSquish.push({ x: 0, v: 0, target: 0 });
+  }
+}
+
+/* ① 가운데 모닥불 */
+function buildCampfire() {
+  const g = new THREE.Group();
+  g.position.set(CIRCLE.x, 0, CIRCLE.z);
+  scene.add(g);
+
+  // 돌 링 10개
+  const stoneA = std(0x8E8378, 0.96), stoneB = std(0x7A6F64, 0.96);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.2;
+    const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.155, 0), i % 2 ? stoneA : stoneB);
+    s.position.set(Math.sin(a) * 0.66, 0.075, Math.cos(a) * 0.66);
+    s.rotation.set(i * 0.7, i * 1.31, i * 0.33);
+    s.scale.set(1.15, 0.72, 1.0);
+    g.add(s);
+  }
+  // 재 바닥
+  const ash = new THREE.Mesh(new THREE.CircleGeometry(0.56, 24), std(0x2A211B, 1.0));
+  ash.rotation.x = -Math.PI / 2; ash.position.y = 0.018; g.add(ash);
+  // 숯 조각 (은은하게 이글거림)
+  const coalMat = new THREE.MeshStandardMaterial({ color: 0x2A1B12, roughness: 0.95, emissive: 0xFF5A1A, emissiveIntensity: 0.9 });
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + 0.3, r = 0.14 + (i % 3) * 0.09;
+    const coal = new THREE.Mesh(new THREE.DodecahedronGeometry(0.075 + (i % 2) * 0.02, 0), coalMat);
+    coal.position.set(Math.sin(a) * r, 0.07, Math.cos(a) * r);
+    coal.rotation.set(i, i * 2.1, i * 0.6);
+    coal.scale.set(1.1, 0.7, 1.0);
+    g.add(coal);
+  }
+  // 장작 4개 — 서로 엇갈려 놓인 통나무
+  const logMat = std(0x5B3B24, 0.9), charMat = std(0x24160E, 0.98);
+  const logDefs = [
+    { y: 0.11, ry: 0.42, rz: 0.10, len: 0.98 },
+    { y: 0.11, ry: -0.72, rz: -0.08, len: 1.0 },
+    { y: 0.215, ry: 0.98, rz: 0.14, len: 0.90 },
+    { y: 0.21, ry: -0.22, rz: -0.12, len: 0.88 },
+  ];
+  for (const d of logDefs) {
+    const holder = new THREE.Group(); holder.position.y = d.y; holder.rotation.y = d.ry;
+    const tilt = new THREE.Group(); tilt.rotation.z = d.rz; holder.add(tilt);
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.085, d.len, 10), logMat);
+    log.rotation.z = Math.PI / 2; tilt.add(log);
+    for (const sx of [-1, 1]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.07, 10), charMat);
+      cap.rotation.z = Math.PI / 2; cap.position.x = sx * (d.len / 2 - 0.02); tilt.add(cap);
+    }
+    g.add(holder);
+  }
+  // 이글거리는 숯불 발광판
+  const emberMat = new THREE.MeshBasicMaterial({ map: campGlowTex(), color: 0xFF8A30, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+  const ember = new THREE.Mesh(new THREE.CircleGeometry(0.58, 24), emberMat);
+  ember.rotation.x = -Math.PI / 2; ember.position.y = 0.035; g.add(ember);
+
+  // 셰이더 불꽃 6겹
+  const flames = new THREE.Group(); flames.position.y = 0.10; g.add(flames);
+  const flameMats = [];
+  const flameDefs = [
+    { r: 0.40, h: 0.95, seed: 1.7, base: 0xFF5A14, tip: 0xFFC046, alpha: 0.30 },
+    { r: 0.29, h: 0.80, seed: 3.1, base: 0xFF8A1E, tip: 0xFFD85A, alpha: 0.36 },
+    { r: 0.17, h: 0.58, seed: 5.4, base: 0xFFCD5E, tip: 0xFFF0B8, alpha: 0.40 },
+    { r: 0.20, h: 0.64, x: -0.20, z: 0.05, seed: 8.2, base: 0xFF6A18, tip: 0xFFC850, alpha: 0.22 },
+    { r: 0.18, h: 0.56, x: 0.21, z: -0.05, seed: 9.9, base: 0xFF7A1C, tip: 0xFFD060, alpha: 0.20 },
+    { r: 0.16, h: 0.50, x: 0.03, z: -0.20, seed: 12.4, base: 0xFF6A18, tip: 0xFFD668, alpha: 0.18 },
+  ];
+  for (const d of flameDefs) {
+    const geo = new THREE.ConeGeometry(d.r, 1, 18, 4, true);
+    geo.translate(0, 0.5, 0);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uSeed: { value: d.seed }, uColA: { value: new THREE.Color(d.tip) }, uColB: { value: new THREE.Color(d.base) }, uAlpha: { value: d.alpha } },
+      vertexShader: FLAME_VERT, fragmentShader: FLAME_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(d.x || 0, 0, d.z || 0);
+    m.scale.set(1, d.h, 1);
+    m.rotation.y = d.seed * 2.1;
+    m.renderOrder = 3;
+    mat.userData.baseAlpha = d.alpha;
+    flames.add(m); flameMats.push(mat);
+  }
+  // 불빛 번짐 (빌보드)
+  const glowMat = new THREE.SpriteMaterial({ map: campGlowTex(), color: 0xFFB25E, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending });
+  const glow = new THREE.Sprite(glowMat);
+  glow.position.set(0, 0.72, 0); glow.scale.set(1.5, 1.5, 1); glow.renderOrder = 2;
+  g.add(glow);
+
+  // 불티 파티클 (위로 떠오르며 사그라듦 — 정점 색을 검게 줄여 소멸)
+  const sp = { x: new Float32Array(SPARK_N), y: new Float32Array(SPARK_N), z: new Float32Array(SPARK_N), vx: new Float32Array(SPARK_N), vy: new Float32Array(SPARK_N), vz: new Float32Array(SPARK_N), life: new Float32Array(SPARK_N), max: new Float32Array(SPARK_N) };
+  function spawnSpark(i, initial) {
+    const a = Math.random() * Math.PI * 2, r = Math.random() * 0.22;
+    sp.x[i] = Math.sin(a) * r; sp.z[i] = Math.cos(a) * r; sp.y[i] = 0.18 + Math.random() * 0.45;
+    sp.vx[i] = (Math.random() - 0.5) * 0.36; sp.vz[i] = (Math.random() - 0.5) * 0.36;
+    sp.vy[i] = 0.55 + Math.random() * 0.85;
+    sp.max[i] = 1.1 + Math.random() * 1.9;
+    sp.life[i] = initial ? Math.random() * sp.max[i] : sp.max[i];
+  }
+  for (let i = 0; i < SPARK_N; i++) spawnSpark(i, true);
+  const sparkPos = new Float32Array(SPARK_N * 3), sparkCol = new Float32Array(SPARK_N * 3);
+  const sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+  sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3));
+  const sparkMat = new THREE.PointsMaterial({ size: 0.09, map: campSparkTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  const points = new THREE.Points(sparkGeo, sparkMat);
+  points.frustumCulled = false; points.renderOrder = 4;
+  g.add(points);
+
+  // 따뜻한 불빛 포인트 라이트 (주변 빈백 · 캐릭터 얼굴을 비춘다)
+  const light = new THREE.PointLight(0xFF9A4A, 1.0, 9.0, 1.9);
+  light.position.set(0, 1.0, 0);
+  g.add(light);
+
+  world.campfire = {
+    group: g, flames, flameMats, glow, glowMat, ember, emberMat, coalMat, light, points, sparkGeo, sparkPos, sparkCol,
+    spark: sp, spawnSpark: null,
+    crackle: 0, nextCrackle: 2.2, flick: 1,
+  };
+  world.campfire.spawnSpark = spawnSpark;
+}
+
+/* ①·④ 매 프레임: 불꽃 일렁임 · 불티 · 깜빡이는 불빛 (시간대 preset 의 fire/fireLight 를 따른다) */
+function updateCampfire(dt, t) {
+  const cf = world.campfire; if (!cf) return;
+  const c = timeState.cur || timeState.target;
+  const fireSize = c ? c.fire : 0.9;
+  const fireLight = c ? c.fireLight : 1;
+  // 불멍 모드처럼 코앞에서 볼 때는 겹겹의 가산 불꽃이 하얗게 타 버리지 않도록 살짝 옅게
+  const closeK = state.fireGaze ? 0.52 : 1.0;
+  for (const m of cf.flameMats) {
+    m.uniforms.uTime.value = t;
+    m.uniforms.uAlpha.value = (m.userData.baseAlpha !== undefined ? m.userData.baseAlpha : 0.4) * closeK;
+  }
+  cf.flames.scale.set(fireSize, fireSize * (0.95 + 0.05 * Math.sin(t * 3.1)), fireSize);
+  cf.flames.rotation.y = Math.sin(t * 0.6) * 0.22;
+  // 불규칙하게 툭툭 튀는 불빛
+  cf.nextCrackle -= dt;
+  if (cf.nextCrackle <= 0) { cf.crackle = 1; cf.nextCrackle = 0.07 + Math.random() * 0.30; }
+  cf.crackle = Math.max(0, cf.crackle - dt * 5.5);
+  const fl = 0.86 + 0.085 * Math.sin(t * 11.3) + 0.05 * Math.sin(t * 23.7 + 1.3) + 0.10 * cf.crackle + 0.04 * Math.sin(t * 5.1 + 0.7);
+  cf.flick = fl;
+  cf.light.intensity = fireLight * fl;
+  cf.light.position.set(Math.sin(t * 7.1) * 0.05, 1.0 + Math.sin(t * 9.3) * 0.04, Math.cos(t * 5.3) * 0.05);
+  const strength = clamp((fireSize - 0.55) / 0.55, 0.2, 1.15);
+  cf.glowMat.opacity = (0.16 + 0.05 * Math.sin(t * 8.3) + 0.06 * cf.crackle) * (0.5 + 0.5 * strength) * closeK;
+  cf.glow.scale.setScalar((1.42 + 0.16 * Math.sin(t * 6.7) + 0.18 * cf.crackle) * (0.72 + 0.28 * fireSize));
+  cf.emberMat.opacity = (0.24 + 0.10 * Math.sin(t * 3.7) + 0.10 * cf.crackle) * closeK;
+  cf.coalMat.emissiveIntensity = 0.6 + 0.3 * Math.sin(t * 2.9) + 0.4 * cf.crackle;
+  // 불티
+  const sp = cf.spark, pos = cf.sparkPos, col = cf.sparkCol;
+  const warm = clamp(0.35 + fireSize * 0.72, 0.3, 1.0);
+  for (let i = 0; i < SPARK_N; i++) {
+    sp.life[i] -= dt;
+    if (sp.life[i] <= 0) cf.spawnSpark(i, false);
+    const k = Math.max(0, sp.life[i] / sp.max[i]);
+    sp.x[i] += (sp.vx[i] + Math.sin(t * 2.1 + i * 1.7) * 0.09) * dt;
+    sp.z[i] += (sp.vz[i] + Math.cos(t * 1.7 + i) * 0.07) * dt;
+    sp.y[i] += sp.vy[i] * dt * (0.5 + 0.5 * fireSize);
+    pos[i * 3] = sp.x[i]; pos[i * 3 + 1] = sp.y[i]; pos[i * 3 + 2] = sp.z[i];
+    const f = Math.pow(k, 0.8) * warm * (0.7 + 0.3 * Math.sin(t * 17 + i * 2.3));
+    col[i * 3] = 1.0 * f; col[i * 3 + 1] = 0.58 * f; col[i * 3 + 2] = 0.20 * f;
+  }
+  cf.sparkGeo.attributes.position.needsUpdate = true;
+  cf.sparkGeo.attributes.color.needsUpdate = true;
+}
+
+/* ② 빈백 스프링: 앉으면 푹 꺼지며 한번 출렁이고, 일어나면 다시 부풀어 오른다 */
+function cushionOccupant(i) {
+  if (state.mode === 'rest' && state.cushion === i) return true;
+  for (const f of friends) if (f.state === 'rest' && f.cushion === i) return true;
+  return false;
+}
+function updateCushionSquish(dt) {
+  const list = world.cushionSquish; if (!list || !list.length) return;
+  for (let i = 0; i < list.length; i++) {
+    const sq = list[i];
+    sq.target = cushionOccupant(i) ? 1 : 0;
+    const k = 135, c = 11.5;
+    sq.v += (-k * (sq.x - sq.target) - c * sq.v) * dt;
+    sq.x += sq.v * dt;
+    const g = world.cushionMeshes[i];
+    if (g) g.scale.set(1 + 0.14 * sq.x, 1 - 0.30 * sq.x, 1 + 0.14 * sq.x);
+  }
+}
 
 function buildWorld() {
   /* ---- 바닥 ---- */
@@ -1294,24 +1603,10 @@ function buildWorld() {
   /* ---- 중앙 힐링 서클 ---- */
   const rug = new THREE.Mesh(new THREE.CircleGeometry(CIRCLE.r, 64), new THREE.MeshStandardMaterial({ map: canvasTex(rugCanvas()), roughness: 0.96 }));
   rug.rotation.x = -Math.PI / 2; rug.position.set(CIRCLE.x, 0.012, CIRCLE.z); scene.add(rug);
-  // 쿠션 8개
-  const cushMats = [MAT.cushionTerracotta, MAT.cushionSage, MAT.cushionCream, MAT.cushionMustard];
-  for (let i = 0; i < 8; i++) {
-    const c = cushionPos(i);
-    const g = new THREE.Group();
-    const cushion = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 16), cushMats[i % 4]);
-    cushion.scale.set(1, 0.34, 1); cushion.position.y = 0.14; g.add(cushion);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 8, 22), cushMats[i % 4]);
-    rim.rotation.x = Math.PI / 2; rim.position.y = 0.17; g.add(rim);
-    g.position.set(c.x, 0, c.z); g.rotation.y = c.ry;
-    scene.add(g);
-    // 탭용 히트박스
-    const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.7, 12), hitMat());
-    hit.position.set(c.x, 0.35, c.z);
-    hit.userData = { type: 'cushion', index: i };
-    scene.add(hit); interactables.push(hit);
-    world.cushionMeshes.push(g);
-  }
+  // ② 빈백 쿠션 8개 (폭신한 몬드 + 등받침 + 옷솔기)
+  buildBeanbags();
+  // ① 가운데 모닥불 (돌링 · 장작 · 셰이더 불꽃 · 불티 파티클 · 따뜻한 포인트 라이트)
+  buildCampfire();
   // 나무
   const tree = new THREE.Group();
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.4, 0.55, 20), MAT.terra);
@@ -1471,6 +1766,7 @@ function buildBookshelfSide(side) {
   }
   const geo = new THREE.BoxGeometry(1, 1, 1);
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.86, metalness: 0 });
+  world.shelfMats.push(mat);
   const inst = new THREE.InstancedMesh(geo, mat, items.length);
   items.forEach((b, i) => {
     dummy.position.set(b.x, b.y, b.z);
@@ -2057,14 +2353,17 @@ function buildDoll(typeId) {
   const faceZsmall = spec.kind === 'drop' ? 0.36 : 0.365;
   // 팔
   const armMat = bodyMat;
+  const arms = [];
   for (const sx of [-1, 1]) {
     const arm = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 12), armMat);
     arm.scale.set(0.82, 1.5, 0.82);
     arm.position.set(sx * 0.43, 0.42, 0.02);
     arm.rotation.z = sx * -0.5;
     bodyGroup.add(arm);
+    arms.push({ mesh: arm, sx, px: arm.position.x, py: arm.position.y, pz: arm.position.z, rz: arm.rotation.z });
   }
   // 발
+  const feet = [];
   if (spec.kind !== 'drop') {
     const footMat = spec.kind === 'kong' ? std(0xC9A87E, 0.95) : std(spec.id === 'sprout' ? 0x84C06A : 0xEFE2CC, 0.7);
     for (const sx of [-1, 1]) {
@@ -2072,6 +2371,7 @@ function buildDoll(typeId) {
       ft.scale.set(1, 0.62, 1.25);
       ft.position.set(sx * 0.17, 0.06, 0.26);
       bodyGroup.add(ft);
+      feet.push({ mesh: ft, px: ft.position.x, py: ft.position.y, pz: ft.position.z });
     }
   }
   // 눈
@@ -2140,23 +2440,60 @@ function buildDoll(typeId) {
   root.add(shadow);
 
   const doll = {
-    id: spec.id, root, bodyGroup, eyes, bodyMat,
+    id: spec.id, root, bodyGroup, eyes, bodyMat, arms, feet,
     phase: Math.random() * 6.28, nextBlink: 1 + Math.random() * 3, blinkT: 0,
     bowT: 0, isDrop: spec.kind === 'drop',
+    rest: { on: false, amt: 0, kind: null, kt: 0, kdur: 0, next: 2.5 + Math.random() * 4.5, leanBack: 0, armsFwd: 0, armsUp: 0, tilt: 0, sleepy: 0, stretch: 1 },
   };
   DOLL_FACES[root.uuid] = doll;
   return doll;
 }
+
+/* ② 휴식 마이크로 모션: 모닥불에 손 녹이기 · 기지개 · 살랑 흔들기 · 꾸벅 졸기 */
+const REST_IDLES = ['warm', 'stretch', 'sway', 'sleepy'];
+function startDollIdle(doll, kind, dur) {
+  if (!doll || !doll.rest) return null;
+  const R = doll.rest;
+  if (!kind) kind = REST_IDLES[Math.floor(Math.random() * REST_IDLES.length)];
+  R.kind = kind;
+  R.kt = 0;
+  R.kdur = dur || (kind === 'warm' ? 3.0 : kind === 'stretch' ? 2.5 : kind === 'sway' ? 2.4 : 2.8);
+  return kind;
+}
 function animateDoll(doll, t, dt, moving, seatedLike) {
   const body = doll.bodyGroup;
-  // 호흡
+  const R = doll.rest || (doll.rest = { on: false, amt: 0, kind: null, kt: 0, kdur: 0, next: 3, leanBack: 0, armsFwd: 0, armsUp: 0, tilt: 0, sleepy: 0, stretch: 1 });
+  R.amt = damp(R.amt, R.on ? 1 : 0, R.on ? 7 : 5, dt);
+  const a = R.amt;
+  // 잔잔한 휴식 마이크로 모션 스케줄
+  let leanBack = -0.26 * a, armsFwd = 0, armsUp = 0, tilt = 0, sleepy = 0, stretchY = 1;
+  if (R.on && a > 0.6) {
+    if (!R.kind) {
+      R.next -= dt;
+      if (R.next <= 0) startDollIdle(doll, null);
+    }
+    if (R.kind) {
+      R.kt += dt;
+      const p = clamp(R.kt / R.kdur, 0, 1);
+      const e = Math.sin(Math.PI * p);
+      if (R.kind === 'warm') { leanBack += 0.17 * e; armsFwd = e; }
+      else if (R.kind === 'stretch') { leanBack -= 0.10 * e; armsUp = e; stretchY = 1 + 0.13 * e; }
+      else if (R.kind === 'sway') { tilt = Math.sin(p * Math.PI * 3) * 0.11 * e; }
+      else if (R.kind === 'sleepy') { leanBack += 0.10 * e; sleepy = e; }
+      if (R.kt >= R.kdur) { R.kind = null; R.next = 4.0 + Math.random() * 5.0; }
+    }
+  }
+  R.leanBack = leanBack; R.armsFwd = armsFwd; R.armsUp = armsUp; R.tilt = tilt; R.sleepy = sleepy; R.stretch = stretchY;
+  // 호흡 (+ 빈백에 앉으면 살짝 눌리고 말랑하게 퍼진 몸)
   const br = 1 + Math.sin(t * 1.25 + doll.phase) * 0.018;
-  body.scale.set(1 / Math.sqrt(br), br, 1 / Math.sqrt(br));
+  const flat = 1 - 0.055 * a;
+  body.scale.set((1 / Math.sqrt(br)) * (1 + 0.05 * a * stretchY), br * flat * stretchY, (1 / Math.sqrt(br)) * (1 + 0.05 * a * stretchY));
   // 깜빡임
   doll.nextBlink -= dt;
   if (doll.nextBlink <= 0) { doll.blinkT = 0.14; doll.nextBlink = 2.2 + Math.random() * 3; }
   let eyeS = 1;
   if (doll.blinkT > 0) { doll.blinkT -= dt; eyeS = 0.08 + 0.92 * Math.abs(Math.sin((doll.blinkT / 0.14) * Math.PI)); }
+  if (sleepy > 0.001) eyeS *= (1 - 0.78 * sleepy);
   for (const e of doll.eyes) e.scale.y = eyeS;
   // 꾸벅 인사
   let bow = 0;
@@ -2165,7 +2502,7 @@ function animateDoll(doll, t, dt, moving, seatedLike) {
     const p = clamp(1 - doll.bowT / 0.95, 0, 1);
     bow = 0.62 * Math.sin(Math.PI * p);
   }
-  body.rotation.x = bow;
+  body.rotation.x = bow + leanBack;
   // 걷기 바운스
   if (moving) {
     body.position.y = Math.abs(Math.sin(t * 9 + doll.phase)) * 0.075;
@@ -2173,6 +2510,36 @@ function animateDoll(doll, t, dt, moving, seatedLike) {
   } else {
     body.position.y *= 0.82;
     body.rotation.z *= 0.82;
+  }
+  if (a > 0.001) {
+    body.position.y += -0.055 * a + Math.sin(t * 1.25 + doll.phase) * 0.012 * a;
+    body.rotation.z += tilt;
+  }
+  // 팔 · 발: 휴식 자세(빈백에 기대기 · 손 녹이기 · 기지개)
+  if (doll.arms) {
+    for (const ar of doll.arms) {
+      const m = ar.mesh;
+      m.position.set(ar.px, ar.py, ar.pz);
+      m.rotation.set(0, 0, ar.rz);
+      if (a > 0.01) {
+        if (armsFwd > 0.001) {
+          m.rotation.x = -1.18 * armsFwd * a;
+          m.position.z = ar.pz + 0.15 * armsFwd * a;
+          m.position.y = ar.py + 0.09 * armsFwd * a;
+        }
+        if (armsUp > 0.001) {
+          m.rotation.z = ar.sx * -(0.5 + 1.25 * armsUp * a);
+          m.position.y = ar.py + 0.20 * armsUp * a;
+          m.position.x = ar.px + ar.sx * 0.08 * armsUp * a;
+        }
+        if (sleepy > 0.001) m.rotation.x = -0.35 * sleepy * a;
+      }
+    }
+  }
+  if (doll.feet && a > 0.001) {
+    for (const ft of doll.feet) {
+      ft.mesh.position.set(ft.px, ft.py, ft.pz + 0.13 * a * (0.85 + 0.15 * stretchY));
+    }
   }
 }
 
@@ -2341,12 +2708,14 @@ function updateFriends(dt, t) {
     f.ry += dr * Math.min(1, dt * 8);
     const onCushion = f.state === 'rest';
     const onSeat = f.state === 'seat' || f.state === 'toDesk';
-    // 목적지에 따라 y 보간
-    const targetY = moving ? 0 : (f.state === 'rest' ? 0.17 : SEAT_Y);
+    // 목적지에 따라 y 보간 (빈백에 앉으면 푹 꺼진 만큼 조금 더 내려앉는다)
+    const fSq = world.cushionSquish[f.cushion] ? clamp(world.cushionSquish[f.cushion].x, 0, 1.2) : 0;
+    const targetY = moving ? 0 : (f.state === 'rest' ? 0.30 + 0.06 * fSq : SEAT_Y);
     f.doll.root.position.x = f.pos.x;
     f.doll.root.position.z = f.pos.z;
     f.doll.root.position.y = damp(f.doll.root.position.y, targetY, 10, dt);
     f.doll.root.rotation.y = f.ry;
+    f.doll.rest.on = onCushion && !moving;
     animateDoll(f.doll, t, dt, moving, onCushion || onSeat);
     // 라벨은 항상 머리 위
     if (f.doll.label) f.doll.label.position.set(0, 1.5 - f.doll.bodyGroup.position.y, 0);
@@ -2380,8 +2749,40 @@ function setCameraPreset() {
     orbitT.theta = 0; orbitT.phi = 1.1; orbitT.radius = 4;
   }
 }
+/* ⑤ 불멍 모드 카메라: 빈백에 앉은 자리(a) 반대편, 모닥불을 살짝 옆에 두고 바라보는 포근한 앵글 */
+function fireGazeCamPose() {
+  const idx = state.cushion !== null ? state.cushion : 0;
+  const c = cushionPos(idx);
+  const ang = c.a + Math.PI + 0.36;
+  const rad = 3.3;
+  return {
+    pos: { x: CIRCLE.x + Math.sin(ang) * rad, y: 1.24, z: CIRCLE.z + Math.cos(ang) * rad },
+    look: { x: c.x * 0.40, y: 0.56, z: CIRCLE.z + (c.z - CIRCLE.z) * 0.40 },
+  };
+}
 function computeDesiredCamera() {
   const px = player.pos.x, pz = player.pos.z;
+  if (state.fireGaze) {
+    // ⑤ 불멍 모드: 모닥불을 중심으로 빙 돌아 들어가는 부드러운 궤도 글라이드
+    const gp = fireGazeCamPose();
+    if (gazeGlide.on) {
+      const f = gazeGlide.from;
+      const r0 = Math.hypot(f.x - CIRCLE.x, f.z - CIRCLE.z), r1 = Math.hypot(gp.pos.x - CIRCLE.x, gp.pos.z - CIRCLE.z);
+      const th0 = Math.atan2(f.x - CIRCLE.x, f.z - CIRCLE.z), th1 = Math.atan2(gp.pos.x - CIRCLE.x, gp.pos.z - CIRCLE.z);
+      let dth = th1 - th0;
+      while (dth > Math.PI) dth -= Math.PI * 2;
+      while (dth < -Math.PI) dth += Math.PI * 2;
+      const k = clamp(gazeGlide.t / gazeGlide.dur, 0, 1);
+      const e = k * k * (3 - 2 * k);
+      const r = lerp(r0, r1, e), th = th0 + dth * e;
+      camState.desiredPos.set(CIRCLE.x + Math.sin(th) * r, lerp(f.y, gp.pos.y, e), CIRCLE.z + Math.cos(th) * r);
+      camState.desiredLook.set(lerp(f.lx, gp.look.x, e), lerp(f.ly, gp.look.y, e), lerp(f.lz, gp.look.z, e));
+      return;
+    }
+    camState.desiredPos.set(gp.pos.x, gp.pos.y, gp.pos.z);
+    camState.desiredLook.set(gp.look.x, gp.look.y, gp.look.z);
+    return;
+  }
   if (state.mode === 'seated') {
     const bx = state.seat !== null ? BOOTH_X[state.seat] : 0;
     camState.desiredPos.set(bx + 0.82, 2.15, -5.9);
@@ -2416,6 +2817,7 @@ function setupInput() {
   // ---- 궤도 회전 & 탭 ----
   let drag = null;
   canvas.addEventListener('pointerdown', (e) => {
+    if (state.fireGaze) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
@@ -2492,6 +2894,10 @@ function setupInput() {
   window.__joyState = joy;
 
   window.addEventListener('keydown', (e) => {
+    if (state.fireGaze) {
+      if (e.key === 'Escape') exitFireGaze();
+      return;
+    }
     if (anySheetOpen()) return;
     if (e.key === 'Escape') {
       if (openSheetId) closeSheet(openSheetId);
@@ -2524,6 +2930,7 @@ function setupInput() {
 }
 
 function handleTap(cx, cy) {
+  if (state.fireGaze) return;
   if (anySheetOpen() || state.focusMode) return;
   if (state.mode === 'seated') {
     // 앉은 화면에서 책상을 탭하면 확대
@@ -2724,13 +3131,25 @@ function tapBooth(i) {
   walkTo(BOOTH_X[i], -9.95, { type: 'sitSeat', index: i });
   showToast(`창가 ${i + 1}번 자리로 걸어가요`);
 }
+function cushionTakenByFriend(i) { return friends.some((f) => f.cushion === i); }
+function freeCushionFor(i) {
+  if (!cushionTakenByFriend(i)) return i;
+  for (let d = 1; d < 8; d++) {
+    const a = (i + d) % 8, b = (i - d + 8) % 8;
+    if (!cushionTakenByFriend(a)) return a;
+    if (!cushionTakenByFriend(b)) return b;
+  }
+  return i;
+}
 function tapCushion(i) {
   if (state.mode === 'seated' || state.mode === 'deskZoom') return;
   if (state.mode === 'rest') standFromCushion();
+  const want = i;
+  i = freeCushionFor(i);   // 체험용 친구가 앉는 빈백(0·3·6)이면 겹치지 않게 옆 빈백으로 안내
   const c = cushionPos(i);
   const out = 1.15;
   walkTo(c.x + Math.sin(c.a) * out, c.z + Math.cos(c.a) * out, { type: 'sitCushion', index: i });
-  showToast('쿠션으로 걸어가요');
+  showToast(want !== i ? '친구가 앉은 빈백 옆으로 안내할게요' : '빈백으로 걸어가요');
 }
 
 /* ---- 앉기 / 일어서기 ---- */
@@ -2768,6 +3187,7 @@ function standUp() {
   showToast('일어났어요');
 }
 function sitCushion(i) {
+  if (cushionTakenByFriend(i)) i = freeCushionFor(i);
   state.mode = 'rest';
   state.cushion = i;
   player.path = []; player.pending = null;
@@ -2777,11 +3197,17 @@ function sitCushion(i) {
   updateLampStates();
   setCameraPreset();
   renderBottombar();
-  showToast('쿠션에 앉았어요 · 숨을 고르거나 응원 카드를 골라보세요');
+  // ③ 빈백에 앉으면 장작 타는 소리 · 밤 벌레 소리가 스며든다 (제스처 후에만)
+  campAudio.want = true;
+  ensureCampAudio();
+  updateFireGazeChip();
+  showToast('빈백에 폭신하게 앉았어요 · 숨을 고르거나 응원 카드를 골라보세요');
 }
 function standFromCushion() {
   const c = state.cushion !== null ? cushionPos(state.cushion) : { x: CIRCLE.x, z: CIRCLE.z + 1.5, a: 0 };
   sitPrompted = false;
+  if (state.fireGaze) exitFireGaze();
+  campAudio.want = false;
   state.mode = 'walk';
   state.cushion = null;
   const nx = clamp(c.x + Math.sin(c.a) * 1.15, BOUNDS.minX, BOUNDS.maxX);
@@ -2790,6 +3216,7 @@ function standFromCushion() {
   orbitT.theta = 0; orbitT.phi = 1.08; orbitT.radius = 7.0; orbitT.lift = 0;
   updateLabelVisibility();
   renderBottombar();
+  updateFireGazeChip();
   showToast('일어났어요');
 }
 
@@ -3652,6 +4079,7 @@ function playTrack(id) {
   // 사용자가 목록에서 직접 고르는 수동 선택
   const tr = TRACKS.find((t) => t.id === id);
   if (!tr) return;
+  state.soundOff = false;   // 곡을 고르면 '소리 끄기' 해제 (모닥불 소리도 다시)
   if (state.musicTrack === id && state.musicPlaying) { markManualMode(); pauseMusic(); return; }
   if (state.musicTrack === id && !state.musicPlaying) { markManualMode(); resumeMusic(); return; }
   markManualMode();
@@ -3686,6 +4114,7 @@ function pauseMusic() {
 }
 function resumeMusic() {
   if (!state.musicTrack) return;
+  state.soundOff = false;
   state.musicPlaying = true;
   if (state.musicTrack === 'ambient') {
     if (ambient.ctx) {
@@ -3709,8 +4138,20 @@ function stopMusic() {
   stopAmbient(true);
   state.musicTrack = null;
   state.musicPlaying = false;
+  state.soundOff = true;   // ③ '소리 끄기' — 모닥불·빈벌레 소리도 함께 잠잠해진다
   syncMusicUI();
   showToast('음악을 껐어요');
+}
+/* '소리 끄기' 토글: 음악이 재생 중이면 멈추고, 모닥불 앰비언트도 함께 잠재운다 */
+function setSoundOff(on) {
+  if (on) {
+    if (state.musicTrack) { stopMusic(); showToast('소리를 꼈어요 · 모닥불·빈벌레 소리도 잠시 조용히', 2600); }
+    else { state.soundOff = true; syncMusicUI(); showToast('소리를 꼈어요 · 모닥불·빈벌레 소리도 잠시 조용히', 2600); }
+  } else {
+    state.soundOff = false;
+    syncMusicUI();
+    showToast('소리를 켰어요');
+  }
 }
 /* 자동 모드일 때만, 사용자가 이미 음악을 시작(제스처)한 뒤에만 크로스페이드한다. */
 function applyAutoMusic(isFocus, dur) {
@@ -3811,6 +4252,13 @@ function syncMusicUI() {
     chip.classList.toggle('on', mode.auto);
     chip.setAttribute('aria-pressed', mode.auto ? 'true' : 'false');
   }
+  // ③ '소리 끄기' 칩 (모닥불 앰비언트까지 함께 잠금)
+  const sm = $('#soundMuteChip');
+  if (sm) {
+    sm.textContent = state.soundOff ? '🔊 소리 켜기' : '🔇 소리 끄기';
+    sm.classList.toggle('on', !state.soundOff);
+    sm.setAttribute('aria-pressed', state.soundOff ? 'true' : 'false');
+  }
   layoutMiniPlayer();
 }
 function anySheetBlockingMini() {
@@ -3824,6 +4272,7 @@ function layoutMiniPlayer() {
 }
 $('#mpToggle').addEventListener('click', () => { if (state.musicPlaying) pauseMusic(); else resumeMusic(); });
 $('#musicAutoChip').addEventListener('click', () => setAutoMusicEnabled(!isAutoMusicOn()));
+$('#soundMuteChip').addEventListener('click', () => setSoundOff(!state.soundOff));
 $('#mpClose').addEventListener('click', stopMusic);
 $('#mpOpen').addEventListener('click', () => openSheet('musicSheet'));
 $('#musicCloseKeep').addEventListener('click', () => closeSheet('musicSheet'));
@@ -3842,17 +4291,18 @@ function autoTimeKey() {
 function effectiveTime() { return state.timeMode === 'auto' ? autoTimeKey() : state.timeMode; }
 function timeLabel(t) { return t === 'day' ? '낮' : t === 'sunset' ? '노을' : '밤'; }
 const TIME_PRESET = {
-  day: { hemiSky: 0xFFF2DC, hemiGround: 0x6E533C, hemiInt: 0.5, dir: 0xFFEBCF, dirInt: 0.52, amb: 0.11, bg: 0xBFD3E6, backTint: 0xFFFFFF, lightsOp: 0.0, pendant: 1.05, lamp: 1.0, glassOp: 0.09, skyDay: 1, skySunset: 0, skyNight: 0 },
-  sunset: { hemiSky: 0xFFBE85, hemiGround: 0x5E4132, hemiInt: 0.5, dir: 0xFF9455, dirInt: 0.85, amb: 0.1, bg: 0xE3A070, backTint: 0xFFB98C, lightsOp: 0.32, pendant: 1.8, lamp: 1.2, glassOp: 0.08, skyDay: 0, skySunset: 1, skyNight: 0 },
-  night: { hemiSky: 0x3C4C78, hemiGround: 0x1E1610, hemiInt: 0.33, dir: 0x9DB2EE, dirInt: 0.26, amb: 0.085, bg: 0x111829, backTint: 0x50609A, lightsOp: 0.95, pendant: 2.4, lamp: 1.5, glassOp: 0.11, skyDay: 0, skySunset: 0, skyNight: 1 },
+  day: { hemiSky: 0xFFF2DC, hemiGround: 0x6E533C, hemiInt: 0.5, dir: 0xFFEBCF, dirInt: 0.52, amb: 0.11, bg: 0xBFD3E6, backTint: 0xFFFFFF, lightsOp: 0.0, pendant: 1.05, lamp: 1.0, glassOp: 0.09, skyDay: 1, skySunset: 0, skyNight: 0, fire: 0.72, fireLight: 0.5, fireCol: 0xFFB570, circleMul: 1.0, shelf: 1.0, cricket: 0.0 },
+  sunset: { hemiSky: 0xFFBE85, hemiGround: 0x5E4132, hemiInt: 0.5, dir: 0xFF9455, dirInt: 0.85, amb: 0.1, bg: 0xE3A070, backTint: 0xFFB98C, lightsOp: 0.32, pendant: 1.8, lamp: 1.2, glassOp: 0.08, skyDay: 0, skySunset: 1, skyNight: 0, fire: 0.88, fireLight: 0.95, fireCol: 0xFF9A4E, circleMul: 0.86, shelf: 0.86, cricket: 0.4 },
+  night: { hemiSky: 0x3C4C78, hemiGround: 0x1E1610, hemiInt: 0.33, dir: 0x9DB2EE, dirInt: 0.26, amb: 0.085, bg: 0x111829, backTint: 0x50609A, lightsOp: 0.95, pendant: 2.4, lamp: 1.5, glassOp: 0.11, skyDay: 0, skySunset: 0, skyNight: 1, fire: 1.1, fireLight: 1.95, fireCol: 0xFF8A3A, circleMul: 0.38, shelf: 0.58, cricket: 1.0 },
 };
 const timeState = { cur: null, target: null };
 function clonePreset(p) {
   return {
     hemiInt: p.hemiInt, dirInt: p.dirInt, amb: p.amb, lightsOp: p.lightsOp, pendant: p.pendant, lamp: p.lamp,
     glassOp: p.glassOp, skyDay: p.skyDay, skySunset: p.skySunset, skyNight: p.skyNight,
+    fire: p.fire, fireLight: p.fireLight, circleMul: p.circleMul, shelf: p.shelf, cricket: p.cricket,
     hemiSky: new THREE.Color(p.hemiSky), hemiGround: new THREE.Color(p.hemiGround), dir: new THREE.Color(p.dir),
-    bg: new THREE.Color(p.bg), backTint: new THREE.Color(p.backTint),
+    bg: new THREE.Color(p.bg), backTint: new THREE.Color(p.backTint), fireCol: new THREE.Color(p.fireCol),
   };
 }
 function applyTimeTarget(instant) {
@@ -3867,9 +4317,15 @@ function applyTimeToScene() {
   L.hemi.color.copy(c.hemiSky); L.hemi.groundColor.copy(c.hemiGround); L.hemi.intensity = c.hemiInt;
   L.dir.color.copy(c.dir); L.dir.intensity = c.dirInt;
   L.amb.intensity = c.amb;
-  L.circleLight.intensity = 0.22 + c.lamp * 0.42;
+  L.circleLight.intensity = (0.22 + c.lamp * 0.42) * c.circleMul;
   L.musicLight.intensity = 0.24 + c.lamp * 0.3;
   L.boardLight.intensity = 0.22 + c.lamp * 0.25;
+  // ④ 모닥불 색·세기와 밤에 가라앉는 책장 (불꽃 크기·깜빡임은 updateCampfire 가 매 프레임)
+  if (world.campfire && world.campfire.light) {
+    world.campfire.light.color.copy(c.fireCol);
+    world.campfire.light.intensity = c.fireLight;
+  }
+  for (const sm of world.shelfMats) if (sm.color) sm.color.setScalar(c.shelf);
   scene.background = c.bg;
   for (const b of world.backdropMats) {
     b.mat.color.copy(c.backTint);
@@ -3900,10 +4356,10 @@ function updateTimeLerp(dt) {
   const c = timeState.cur, t = timeState.target;
   const k = Math.min(1, dt * 2.4);
   let changed = false;
-  for (const key of ['hemiInt', 'dirInt', 'amb', 'lightsOp', 'pendant', 'lamp', 'glassOp', 'skyDay', 'skySunset', 'skyNight']) {
+  for (const key of ['hemiInt', 'dirInt', 'amb', 'lightsOp', 'pendant', 'lamp', 'glassOp', 'skyDay', 'skySunset', 'skyNight', 'fire', 'fireLight', 'circleMul', 'shelf', 'cricket']) {
     if (Math.abs(c[key] - t[key]) > 0.001) { c[key] = lerp(c[key], t[key], k); changed = true; }
   }
-  for (const key of ['hemiSky', 'hemiGround', 'dir', 'bg', 'backTint']) {
+  for (const key of ['hemiSky', 'hemiGround', 'dir', 'bg', 'backTint', 'fireCol']) {
     if (!c[key].equals(t[key])) { c[key].lerp(t[key], k); changed = true; }
   }
   // 현재 창밖 배경의 야경 파노라마 교차 페이드 (나머지 배경은 0으로)
@@ -4257,6 +4713,313 @@ window.addEventListener('pointerdown', (e) => {
 }, true);
 
 /* ------------------------------------------------------------------ *
+ * 12.6 ③ 모닥불 앰비언트 (장작 타는 소리 · 밤 벌레 소리 · Web Audio 절차 합성)
+ *   ⑤ 휴식 시간 한정 '불멍 모드' (불멍 칩 · 카메라 줌인 · 마시멜로 굽기)
+ * ------------------------------------------------------------------ */
+const campAudio = {
+  ctx: null, master: null, fireGain: null, cricketGain: null, rumbleGain: null, noise: null,
+  level: 0, want: false, crackles: 0, chirps: 0, crackleT: 0.35, chirpT: 0.6, err: null,
+};
+
+function ensureCampAudio() {
+  if (campAudio.ctx) {
+    if (campAudio.ctx.state === 'suspended') { try { campAudio.ctx.resume(); } catch (e) {} }
+    return;
+  }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    campAudio.ctx = ctx;
+    const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    campAudio.master = master;
+    // 2초 화이트 노이즈 버퍼 (장작 우르르 + 타닥타닥)
+    const len = Math.floor(ctx.sampleRate * 2);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const dd = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) dd[i] = Math.random() * 2 - 1;
+    campAudio.noise = buf;
+    const fireBus = ctx.createGain(); fireBus.gain.value = 1; fireBus.connect(master);
+    campAudio.fireGain = fireBus;
+    // 낮게 우르르 타는 소리: 저역 통과 노이즈 + 느린 일렁임
+    const ns = ctx.createBufferSource(); ns.buffer = buf; ns.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300; lp.Q.value = 0.4;
+    const rg = ctx.createGain(); rg.gain.value = 0.30;
+    const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.37;
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0.09;
+    lfo.connect(lfoG); lfoG.connect(rg.gain);
+    ns.connect(lp); lp.connect(rg); rg.connect(fireBus);
+    ns.start(); lfo.start();
+    campAudio.rumbleGain = rg;
+    // 밤 벌레 소리 버스
+    const cricketBus = ctx.createGain(); cricketBus.gain.value = 0; cricketBus.connect(master);
+    campAudio.cricketGain = cricketBus;
+    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+  } catch (e) { campAudio.err = String((e && e.message) || e); }
+}
+
+function spawnCampCrackle(strength) {
+  const a = campAudio, ctx = a.ctx;
+  if (!ctx || !a.noise || !a.fireGain) return;
+  try {
+    const t0 = ctx.currentTime + 0.008;
+    const big = Math.random() < 0.16;
+    const dur = big ? 0.06 + Math.random() * 0.05 : 0.012 + Math.random() * 0.028;
+    const src = ctx.createBufferSource(); src.buffer = a.noise;
+    const off = Math.random() * Math.max(0.05, a.noise.duration - dur - 0.03);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.value = big ? 520 + Math.random() * 700 : 1100 + Math.random() * 2600;
+    bp.Q.value = 1.1 + Math.random() * 2.6;
+    const g = ctx.createGain();
+    const peak = (big ? 0.46 : 0.14 + Math.random() * 0.2) * clamp(strength, 0.25, 1.2);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.03);
+    src.connect(bp); bp.connect(g); g.connect(a.fireGain);
+    src.start(t0, off, dur + 0.05);
+    a.crackles++;
+  } catch (e) {}
+}
+
+function spawnCampChirp() {
+  const a = campAudio, ctx = a.ctx;
+  if (!ctx || !a.cricketGain) return;
+  try {
+    const t0 = ctx.currentTime + 0.02;
+    const base = Math.random() < 0.5 ? 4180 : 4560;
+    const pulses = 3 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < pulses; i++) {
+      const osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = base + (Math.random() - 0.5) * 90;
+      const g = ctx.createGain();
+      const s = t0 + i * 0.048;
+      g.gain.setValueAtTime(0.0001, s);
+      g.gain.linearRampToValueAtTime(0.15, s + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + 0.038);
+      osc.connect(g); g.connect(a.cricketGain);
+      osc.start(s); osc.stop(s + 0.05);
+    }
+    a.chirps++;
+  } catch (e) {}
+}
+
+/* 매 프레임: 빈백에 앉으면 부드럽게 스며들고, 일어나거나 '소리 끄기'면 잦아든다 */
+function updateCampAudio(dt) {
+  const a = campAudio;
+  const c = timeState.cur || timeState.target;
+  const wantOn = a.want && !state.soundOff && state.mode === 'rest';
+  const target = wantOn ? 1 : 0;
+  a.level = damp(a.level, target, wantOn ? 1.9 : 1.5, dt);
+  if (target === 0 && a.level < 0.004) a.level = 0;
+  if (!a.ctx) return;
+  if (a.master) a.master.gain.value = a.level;
+  const cric = c ? c.cricket : 0.4;
+  if (a.cricketGain) a.cricketGain.gain.value = cric;
+  if (a.ctx.state !== 'running') { if (target > 0) { try { a.ctx.resume(); } catch (e) {} } return; }
+  if (a.level < 0.03) return;
+  const fireAmt = c ? c.fire : 0.9;
+  a.crackleT -= dt;
+  if (a.crackleT <= 0) {
+    a.crackleT = (0.05 + Math.random() * 0.42) / clamp(0.45 + fireAmt * 0.7, 0.4, 1.5);
+    spawnCampCrackle(clamp(0.45 + fireAmt * 0.6, 0.3, 1.25));
+  }
+  if (cric > 0.03) {
+    a.chirpT -= dt;
+    if (a.chirpT <= 0) { a.chirpT = 0.42 + Math.random() * 0.6; if (Math.random() < 0.82) spawnCampChirp(); }
+  }
+}
+function campAudioState() {
+  const a = campAudio, c = timeState.cur || timeState.target;
+  return {
+    created: !!a.ctx, ctxState: a.ctx ? a.ctx.state : 'none', want: a.want, soundOff: !!state.soundOff,
+    level: +a.level.toFixed(3), masterGain: a.master ? +a.master.gain.value.toFixed(3) : 0,
+    fireGain: a.fireGain ? +a.fireGain.gain.value.toFixed(2) : 0,
+    cricketGain: a.cricketGain ? +a.cricketGain.gain.value.toFixed(2) : 0,
+    cricketTarget: c ? +c.cricket.toFixed(2) : null, crackles: a.crackles, chirps: a.chirps, err: a.err,
+  };
+}
+
+/* ①~⑤ 모닥불 · 빈백 · 불멍 모드 통합 진단 스냅숏 */
+function campfireState() {
+  const cf = world.campfire;
+  const c = timeState.cur || timeState.target;
+  const cu = world.cushionSquish || [];
+  let sparkActive = 0, sparkMaxY = 0;
+  if (cf) {
+    for (let i = 0; i < SPARK_N; i++) {
+      if (cf.spark.life[i] > 0) { sparkActive++; if (cf.spark.y[i] > sparkMaxY) sparkMaxY = cf.spark.y[i]; }
+    }
+  }
+  const occ = [];
+  for (let i = 0; i < 8; i++) occ.push(cushionOccupant(i));
+  const R = playerDoll && playerDoll.rest ? playerDoll.rest : null;
+  const domInfo = (sel) => {
+    const n = $(sel);
+    if (!n) return null;
+    const cs = getComputedStyle(n);
+    return { hidden: n.classList.contains('hidden'), opacity: +parseFloat(cs.opacity).toFixed(2), display: cs.display, visibility: cs.visibility };
+  };
+  return {
+    time: effectiveTime(),
+    flame: cf ? { scale: +cf.flames.scale.x.toFixed(2), layers: cf.flameMats.length, shaderTime: +cf.flameMats[0].uniforms.uTime.value.toFixed(2) } : null,
+    light: cf ? { intensity: +cf.light.intensity.toFixed(3), color: cf.light.color.getHexString(), base: c ? +c.fireLight.toFixed(2) : null, flicker: +cf.flick.toFixed(2) } : null,
+    sparks: { total: SPARK_N, active: sparkActive, maxY: +sparkMaxY.toFixed(2) },
+    glowOpacity: cf ? +cf.glowMat.opacity.toFixed(2) : null,
+    emberOpacity: cf ? +cf.emberMat.opacity.toFixed(2) : null,
+    time01: c ? {
+      fire: +c.fire.toFixed(2), fireLight: +c.fireLight.toFixed(2), fireCol: c.fireCol.getHexString(), circleMul: +c.circleMul.toFixed(2),
+      circleLight: +world.lights.circleLight.intensity.toFixed(3), hemi: +world.lights.hemi.intensity.toFixed(3),
+      shelf: +c.shelf.toFixed(2), shelfColor: world.shelfMats[0] ? +world.shelfMats[0].color.r.toFixed(2) : null,
+    } : null,
+    squish: cu.map((s) => +s.x.toFixed(2)),
+    squishVel: cu.map((s) => +s.v.toFixed(2)),
+    occupied: occ,
+    playerRest: R ? {
+      on: !!R.on, amt: +R.amt.toFixed(2), kind: R.kind || null, kt: +R.kt.toFixed(2), kdur: +R.kdur.toFixed(2), next: +R.next.toFixed(2),
+      leanBack: +R.leanBack.toFixed(2), armsFwd: +R.armsFwd.toFixed(2), armsUp: +R.armsUp.toFixed(2), tilt: +R.tilt.toFixed(2), sleepy: +R.sleepy.toFixed(2),
+    } : null,
+    audio: campAudioState(),
+    gaze: {
+      active: state.fireGaze, debugForceChip: fireGazeDebugForce, glideOn: gazeGlide.on,
+      chip: domInfo('#fireGazeChip'), chipText: $('#fireGazeChip') ? $('#fireGazeChip').textContent.replace(/\s+/g, ' ').trim() : null, chipBreak: !rhythmInfo().isFocus,
+      ui: domInfo('#fireGazeUI'), exitText: $('#gazeExit') ? $('#gazeExit').textContent.trim() : null,
+      cheerIdx: gaze.cheerIdx, cheerText: $('#gazeCheerText') ? $('#gazeCheerText').textContent : null,
+      msg: gaze.msg, msgVisible: $('#gazeMsg') ? $('#gazeMsg').classList.contains('show') : false,
+      marsh: {
+        level: marsh.level, roasts: marsh.roasts, shakes: marsh.shakes, stage: marsh.stage, text: marsh.text,
+        fill: $('#gazeGaugeFill') ? $('#gazeGaugeFill').style.width : null, stageText: $('#gazeStage') ? $('#gazeStage').textContent : null,
+        mallowStage: $('#gazeMallow') ? $('#gazeMallow').getAttribute('data-stage') : null,
+      },
+      camDistToFire: +Math.hypot(camState.pos.x - CIRCLE.x, camState.pos.z - CIRCLE.z).toFixed(2),
+      camPos: { x: +camState.pos.x.toFixed(2), y: +camState.pos.y.toFixed(2), z: +camState.pos.z.toFixed(2) },
+      camLook: { x: +camState.look.x.toFixed(2), y: +camState.look.y.toFixed(2), z: +camState.look.z.toFixed(2) },
+    },
+  };
+}
+
+/* ---- ⑤ 휴식 시간 한정 '불멍 모드' ---- */
+const GAZE_CHEERS = [
+  '타닥타닥… 지금은 아무것도 안 해도 괜찮아',
+  '쉬는 것도 공부의 일부야 — 불빛만 봐요',
+  '숨 한 번 크게 쉬고, 따뜻한 불빛을 바라봐요',
+  '오늘 한 만큼 충분히 잘했어',
+  '천천히 — 불꽃도 그렇게 타올라',
+];
+let fireGazeDebugForce = false;
+const gazeGlide = { on: false, t: 0, dur: 1.15, from: null };
+const gaze = { cheerIdx: 0, msg: '', msgAt: 0, msgTimer: null };
+const marsh = { level: 0, roasts: 0, shakes: 0, stage: 'white', text: '아직 하얗고 말랑해요' };
+
+function marshStage(lv) {
+  if (lv < 22) return { key: 'white', text: '아직 하얗고 말랑해요' };
+  if (lv < 50) return { key: 'cream', text: '가장자리가 살짝 노릇노릇!' };
+  if (lv < 78) return { key: 'golden', text: '황금빛 마시멜로 — 딱 먹기 좋아요' };
+  if (lv < 105) return { key: 'toasted', text: '바삭하게 구워졌어요 🔥' };
+  return { key: 'charred', text: '앗, 살짝 탔어요! 그래도 괜찮아' };
+}
+function hideGazeMsg() {
+  const m = $('#gazeMsg');
+  if (m) m.classList.remove('show');
+  clearTimeout(gaze.msgTimer);
+}
+function gazeSay(text, ms) {
+  const m = $('#gazeMsg');
+  if (!m) return;
+  gaze.msg = text; gaze.msgAt = Date.now();
+  m.textContent = text;
+  m.classList.remove('hidden');
+  requestAnimationFrame(() => m.classList.add('show'));
+  clearTimeout(gaze.msgTimer);
+  gaze.msgTimer = setTimeout(() => { m.classList.remove('show'); }, ms || 1700);
+}
+function updateMarshUI() {
+  const st = marshStage(marsh.level);
+  marsh.stage = st.key; marsh.text = st.text;
+  const m = $('#gazeMallow'), g = $('#gazeGaugeFill'), s = $('#gazeStage');
+  if (m) m.setAttribute('data-stage', st.key);
+  if (g) g.style.width = Math.round(clamp(marsh.level / 105, 0, 1) * 100) + '%';
+  if (s) s.textContent = st.text;
+}
+function marshReset() {
+  marsh.level = 0; marsh.roasts = 0; marsh.shakes = 0;
+  updateMarshUI();
+}
+function gazeRoast() {
+  if (!state.fireGaze) return;
+  marsh.roasts++;
+  marsh.level = Math.min(140, marsh.level + 16);
+  updateMarshUI();
+  const btn = $('#gazeRoast');
+  if (btn) { btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); }
+  if (campAudio.ctx && state.mode === 'rest' && !state.soundOff) spawnCampCrackle(1.1);
+  gazeSay('🔥 ' + marsh.text, 1900);
+}
+function gazeShake() {
+  if (!state.fireGaze) return;
+  marsh.shakes++;
+  marsh.level = Math.min(140, marsh.level + 3);
+  updateMarshUI();
+  const stick = $('#gazeStick');
+  if (stick) { stick.classList.remove('wiggle'); void stick.offsetWidth; stick.classList.add('wiggle'); }
+  gazeSay('빙글~ 마시멜로를 골고루 돌렸어', 1700);
+}
+function renderGazeCheer() {
+  const t = $('#gazeCheerText');
+  if (t) t.textContent = GAZE_CHEERS[gaze.cheerIdx % GAZE_CHEERS.length];
+}
+function updateFireGazeChip() {
+  const chip = $('#fireGazeChip');
+  if (!chip) return;
+  const breakNow = !rhythmInfo().isFocus;
+  const show = !state.fireGaze && !cine.active && !anySheetOpen() && state.mode === 'rest' && state.cushion !== null && (breakNow || fireGazeDebugForce);
+  chip.classList.toggle('hidden', !show);
+  if (show) {
+    const bar = $('#bottombar');
+    if (bar) {
+      const r = bar.getBoundingClientRect();
+      chip.style.bottom = Math.round(Math.max(16, window.innerHeight - r.top + 10)) + 'px';
+    }
+    chip.classList.toggle('debug-on', !breakNow);
+  }
+}
+function enterFireGaze() {
+  if (state.fireGaze) return false;
+  if (cine.active) return false;
+  if (state.mode !== 'rest' || state.cushion === null) { showToast('힐링 서클 빈백에 앉았을 때 불멍 모드를 켤 수 있어요'); return false; }
+  if (anySheetOpen()) closeAllSheets();
+  state.fireGaze = true;
+  // 지금 카메라 위치에서 모닥불을 빙 돌아 들어가는 궤도 글라이드 시작
+  gazeGlide.on = true; gazeGlide.t = 0;
+  gazeGlide.from = { x: camState.pos.x, y: camState.pos.y, z: camState.pos.z, lx: camState.look.x, ly: camState.look.y, lz: camState.look.z };
+  document.body.classList.add('fire-gaze');
+  if (bubbleSprite) bubbleSprite.visible = false;
+  $('#fireGazeChip').classList.add('hidden');
+  $('#fireGazeUI').classList.remove('hidden');
+  marshReset();
+  gaze.cheerIdx = 0; renderGazeCheer();
+  const exit = $('#gazeExit'); if (exit) exit.blur();
+  gazeSay('모닥불 앞에 딱 자리 잡았어요 🔥', 2200);
+  return true;
+}
+function exitFireGaze() {
+  if (!state.fireGaze) return;
+  state.fireGaze = false;
+  document.body.classList.remove('fire-gaze');
+  $('#fireGazeUI').classList.add('hidden');
+  hideGazeMsg();
+  setCameraPreset();
+  updateFireGazeChip();
+}
+$('#fireGazeChip').addEventListener('click', () => enterFireGaze());
+$('#gazeExit').addEventListener('click', () => exitFireGaze());
+$('#gazeRoast').addEventListener('click', () => gazeRoast());
+$('#gazeShake').addEventListener('click', () => gazeShake());
+$('#gazeCheer').addEventListener('click', () => { gaze.cheerIdx++; renderGazeCheer(); });
+// 모바일 브라우저 정책: 오디오 컨텍스트가 잠들어 있으면 다음 터치에 깨운다
+window.addEventListener('pointerdown', () => {
+  if (campAudio.ctx && campAudio.ctx.state === 'suspended') { try { campAudio.ctx.resume(); } catch (e) {} }
+}, true);
+
+/* ------------------------------------------------------------------ *
  * 13. 스탠드 & 램프 상태
  * ------------------------------------------------------------------ */
 function updateLampStates() {
@@ -4312,6 +5075,14 @@ function onRhythmChange(isFocus) {
   // ③ 집중↔휴식 자동 크로스페이드 (수동 모드·재생 전이면 아무것도 하지 않는다)
   applyAutoMusic(isFocus, MUSIC_AUTO_FADE);
   syncMusicUI();
+  // ⑤ 불멍 모드는 휴식 시간 한정 — 집중 시간이 돌아오면 좀처럼 나와 준다
+  if (!isFocus) {
+    updateFireGazeChip();
+  } else if (state.fireGaze) {
+    exitFireGaze();
+    showToast('집중 시간이 시작됐어요 · 불멍 모드에서 나왔어요', 3200);
+  }
+  updateFireGazeChip();
 }
 
 /* ------------------------------------------------------------------ *
@@ -4334,18 +5105,24 @@ function animate(now) {
   // 플레이어 이동
   updatePlayerMovement(dt);
 
+  // ② 빈백 스프링 (앉으면 푹 꺼지고 일어나면 부풀어 오름)
+  updateCushionSquish(dt);
+
   // 플레이어 인형 위치/애니
   if (playerDoll) {
     playerDoll.root.visible = state.mode !== 'deskZoom';
-    const baseY = (state.mode === 'seated' || state.mode === 'deskZoom') ? SEAT_Y : state.mode === 'rest' ? 0.17 : 0;
+    const restSq = (state.mode === 'rest' && state.cushion !== null && world.cushionSquish[state.cushion]) ? clamp(world.cushionSquish[state.cushion].x, 0, 1.2) : 0;
+    const baseY = (state.mode === 'seated' || state.mode === 'deskZoom') ? SEAT_Y : state.mode === 'rest' ? (0.30 + 0.06 * restSq) : 0;
     playerDoll.root.position.x = player.pos.x;
     playerDoll.root.position.z = player.pos.z;
     playerDoll.root.position.y = damp(playerDoll.root.position.y, baseY, 12, dt);
     // 회전 보간 (ry는 updatePlayerMovement에서 보간)
     playerDoll.root.rotation.y = player.ry;
+    // ② 빈백에 앉아 있으면 기대어 앉는 자세 + 잔잔한 휴식 마이크로 모션
+    playerDoll.rest.on = state.mode === 'rest';
     animateDoll(playerDoll, elapsed, dt, player.moving);
     if (player.label) {
-      const bobHide = state.mode === 'seated' || state.mode === 'deskZoom';
+      const bobHide = state.mode === 'seated' || state.mode === 'deskZoom' || state.fireGaze || state.mode === 'rest';
       player.label.visible = !bobHide;
       player.label.position.set(player.pos.x, playerDoll.root.position.y + 1.42, player.pos.z);
     }
@@ -4355,6 +5132,8 @@ function animate(now) {
   }
 
   updateFriends(dt, elapsed);
+
+  // ① 빈백 스프링·불꽃·불티·불빛과 ③ 장작·밤벌레 소리는 시간대 보간 뒤에 갱신한다(아래)
 
   // ① 입장 시네마틱 (첫 방문 ~10초 투어)
   if (cine.active) {
@@ -4403,6 +5182,14 @@ function animate(now) {
 
   // 시간대 보간
   updateTimeLerp(dt);
+  // ①·④ 모닥불 불꽃 · 불티 · 깜빡이는 불빛 (시간대 보간이 끝난 뒤에 덮어써야 깜빡임이 살아 있다) + ③ 소리
+  updateCampfire(dt, elapsed);
+  updateCampAudio(dt);
+  // ⑤ 불멍 모드 궤도 글라이드 진행
+  if (gazeGlide.on) {
+    gazeGlide.t += dt;
+    if (gazeGlide.t >= gazeGlide.dur) gazeGlide.on = false;
+  }
   // 파리 밤: 에펠탑 금빛 불빛 입자가 아주 천천히 반짝임
   if (world.parisNight && world.parisNight.spark) {
     world.parisNight.sparkMat.opacity = world.parisNight.cur * (0.36 + 0.22 * Math.sin(elapsed * 2.3));
@@ -4435,6 +5222,7 @@ function onResize() {
   renderer.setSize(w, h, false);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   layoutMiniPlayer();
+  if (typeof updateFireGazeChip === 'function') updateFireGazeChip();
 }
 
 function loadImageTexture(url) {
@@ -4605,6 +5393,7 @@ async function init() {
         reviewBannerVisible: $('#reviewBanner') ? !$('#reviewBanner').classList.contains('hidden') : false,
         reviewBannerText: $('#reviewBanner') ? ($('#reviewBanner').textContent || '').replace(/\s+/g, ' ').trim() : '',
         webglInfo: renderer.info.render,
+        campfire: campfireState(),
       };
     },
     setCamera(theta, phi, radius, lift) { orbitT.theta = orbit.theta = theta; orbitT.phi = orbit.phi = phi; if (radius) orbitT.radius = orbit.radius = radius; if (lift !== undefined) orbitT.lift = orbit.lift = lift; },
@@ -4632,6 +5421,19 @@ async function init() {
       crossfade(id, dur) { return crossfadeTo(id, dur || MUSIC_AUTO_FADE, true); },
     },
     jumpFriendsToRhythm() { syncFriendsToRhythm(true); updateLampStates(); },
+    campfire: {
+      state() { return campfireState(); },
+      triggerIdle(kind, dur) { return playerDoll ? startDollIdle(playerDoll, kind, dur) : null; },
+      setForceChip(on) { fireGazeDebugForce = !!on; updateFireGazeChip(); return fireGazeDebugForce; },
+      gaze: {
+        enter() { return enterFireGaze(); },
+        exit() { exitFireGaze(); return state.fireGaze; },
+        roast() { gazeRoast(); return Object.assign({}, marsh); },
+        shake() { gazeShake(); return Object.assign({}, marsh); },
+        setCheer(i) { gaze.cheerIdx = i; renderGazeCheer(); return gaze.cheerIdx; },
+      },
+      audio: { ensure() { ensureCampAudio(); return campAudioState(); }, state() { return campAudioState(); }, setMuted(on) { setSoundOff(!!on); return state.soundOff; } },
+    },
     project(x, y, z) {
       const v = new THREE.Vector3(x, y, z).project(camera);
       return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight, visible: v.z < 1 };

@@ -490,3 +490,74 @@ body.cinematic #toast{display:none}
   .mp-title{max-width:96px}
   .mp-mode{font-size:9px;padding:0 5px}
 }
+
+/* ---------- ③ '소리 끄기' 칩 (음악 코너) ---------- */
+.mab-chips{display:flex;align-items:center;gap:6px;flex:none}
+
+/* ---------- ⑤ 불멍 모드 : 칩 · 오버레이 · 마시멜로 굽기 ---------- */
+.fire-gaze-chip{position:fixed;left:50%;transform:translateX(-50%);z-index:32;height:36px;padding:0 14px 0 11px;border-radius:999px;
+  display:inline-flex;align-items:center;gap:5px;background:rgba(44,28,18,.88);color:#FFE7C2;font-size:12px;font-weight:800;
+  letter-spacing:.01em;border:1px solid rgba(255,184,104,.55);box-shadow:0 8px 22px rgba(20,10,4,.4),0 0 18px rgba(255,140,50,.22);
+  backdrop-filter:blur(8px);white-space:nowrap;animation:fgChipIn .35s ease both}
+.fire-gaze-chip .fg-emo{font-size:13px}
+.fire-gaze-chip:active{transform:translateX(-50%) scale(.95)}
+.fire-gaze-chip.debug-on{border-style:dashed}
+@keyframes fgChipIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+
+body.fire-gaze #topbar,body.fire-gaze #subbar,body.fire-gaze #bottombar,body.fire-gaze #joystick,
+body.fire-gaze #miniPlayer,body.fire-gaze #fireGazeChip,body.fire-gaze #toast{opacity:0 !important;pointer-events:none !important}
+body.fire-gaze #topbar,body.fire-gaze #subbar,body.fire-gaze #bottombar,body.fire-gaze #joystick,body.fire-gaze #miniPlayer{transition:opacity .45s ease}
+
+.fire-gaze-ui{position:fixed;inset:0;z-index:34;pointer-events:none}
+.fire-gaze-ui > *{pointer-events:auto}
+.gaze-vignette{position:absolute;inset:0;pointer-events:none !important;
+  background:radial-gradient(120% 88% at 50% 58%,rgba(12,7,4,0) 46%,rgba(12,7,4,.52) 100%)}
+.gaze-exit{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px;height:40px;padding:0 20px;border-radius:999px;
+  background:rgba(30,22,16,.72);color:#FFF3DE;font-size:13px;font-weight:800;letter-spacing:.02em;
+  border:1px solid rgba(255,236,206,.34);box-shadow:var(--shadow-sm);backdrop-filter:blur(10px)}
+.gaze-exit:active{transform:scale(.95)}
+.gaze-msg{position:absolute;left:50%;transform:translateX(-50%) translateY(4px);bottom:calc(env(safe-area-inset-bottom,0px) + 176px);
+  max-width:calc(100vw - 28px);padding:8px 15px;border-radius:999px;background:rgba(44,30,20,.92);color:#FFF3DE;
+  font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--shadow);
+  opacity:0;transition:opacity .22s ease,transform .22s ease;border:1px solid rgba(255,170,90,.35)}
+.gaze-msg.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.gaze-dock{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 84px);
+  width:min(100% - 24px,420px);display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:22px;
+  background:rgba(30,21,14,.68);border:1px solid rgba(255,206,150,.20);box-shadow:0 12px 30px rgba(12,7,3,.42);backdrop-filter:blur(12px)}
+.gaze-stick{position:relative;width:84px;height:46px;flex:none}
+.gaze-stick-rod{position:absolute;left:-2px;top:30px;width:86px;height:4px;border-radius:3px;
+  background:linear-gradient(90deg,#7A4E28,#C99462 70%,#E3B984);transform-origin:0 50%;transform:rotate(-22deg)}
+.gaze-mallow{position:absolute;right:6px;top:2px;width:30px;height:30px;border-radius:10px;
+  background:radial-gradient(circle at 35% 30%,#FFFFFF,#F4E8D2);box-shadow:0 0 14px rgba(255,170,80,.55),inset 0 -3px 6px rgba(160,120,70,.18);
+  transition:background .45s ease,box-shadow .45s ease}
+.gaze-mallow[data-stage="white"]{background:radial-gradient(circle at 35% 30%,#FFFFFF,#F3E8D3);box-shadow:0 0 12px rgba(255,170,80,.45),inset 0 -3px 6px rgba(160,120,70,.16)}
+.gaze-mallow[data-stage="cream"]{background:radial-gradient(circle at 35% 30%,#FFFBF0,#F1DAB0);box-shadow:0 0 14px rgba(255,160,70,.55),inset 0 -4px 7px rgba(170,115,55,.25)}
+.gaze-mallow[data-stage="golden"]{background:radial-gradient(circle at 35% 30%,#FFE9A6,#DFA34D);box-shadow:0 0 18px rgba(255,140,50,.7),inset 0 -4px 8px rgba(150,85,20,.3)}
+.gaze-mallow[data-stage="toasted"]{background:radial-gradient(circle at 35% 30%,#F0BC72,#AD6421);box-shadow:0 0 18px rgba(255,120,40,.72),inset 0 -5px 8px rgba(90,45,10,.4)}
+.gaze-mallow[data-stage="charred"]{background:radial-gradient(circle at 35% 30%,#9A6736,#3B2414);box-shadow:0 0 14px rgba(255,110,40,.5),inset 0 -5px 8px rgba(20,10,4,.55)}
+.gaze-spark{position:absolute;right:2px;top:-6px;width:6px;height:6px;border-radius:50%;background:#FFD27A;box-shadow:0 0 10px #FF9A3C;opacity:.9;animation:gazeSpark 1.4s ease-in-out infinite}
+@keyframes gazeSpark{0%,100%{transform:translateY(0) scale(1);opacity:.85}50%{transform:translateY(-8px) scale(1.35);opacity:.35}}
+.gaze-stick.wiggle{animation:gazeWiggle .55s ease both}
+@keyframes gazeWiggle{0%{transform:rotate(0)}25%{transform:rotate(-20deg)}55%{transform:rotate(16deg)}80%{transform:rotate(-8deg)}100%{transform:rotate(0)}}
+.gaze-ctl{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.gaze-btns{display:flex;gap:6px}
+.gaze-btn{flex:1 1 0;height:38px;border-radius:999px;background:rgba(255,240,220,.10);color:#FFF3DE;font-size:12.5px;font-weight:800;
+  white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px;box-shadow:inset 0 0 0 1px rgba(255,230,200,.18)}
+.gaze-btn:active{transform:scale(.96);background:rgba(255,240,220,.18)}
+.gaze-btn.primary{background:linear-gradient(180deg,#F0A75A,#D4702A);color:#2A1508;box-shadow:0 4px 14px rgba(224,120,40,.35);flex:1.15 1 0}
+.gaze-btn.primary.pop{animation:gazePop .28s ease}
+@keyframes gazePop{0%{transform:scale(1)}40%{transform:scale(.92)}100%{transform:scale(1)}}
+.gaze-gauge{height:5px;border-radius:99px;background:rgba(255,240,220,.14);overflow:hidden}
+.gaze-gauge i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#FFF1CE,#F2C168 45%,#D07E2E 78%,#7A4A22);transition:width .35s ease}
+.gaze-stage{font-size:11px;font-weight:700;color:rgba(255,240,220,.86);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gaze-cheer{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);
+  width:min(100% - 24px,420px);display:flex;align-items:center;gap:8px;padding:11px 14px;border-radius:18px;text-align:left;
+  background:rgba(30,21,14,.60);color:#FFEED6;font-size:12.5px;font-weight:700;line-height:1.4;
+  border:1px solid rgba(255,206,150,.16);backdrop-filter:blur(10px)}
+.gaze-cheer .gc-fire{font-size:14px;flex:none}
+.gaze-cheer:active{background:rgba(30,21,14,.78)}
+@media (max-width:360px){
+  .gaze-stick{width:70px}
+  .gaze-btn{font-size:12px}
+  .gaze-stage{font-size:10.5px}
+}
