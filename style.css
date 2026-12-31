@@ -198,8 +198,6 @@ a{color:inherit}
 .xp-bar i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#FFD36E,#FF9DBB); transition:width .4s ease}
 .xp-note{font-size:11px; color:var(--muted); font-weight:600}
 
-.tama-panel{display:flex; flex-direction:column; gap:9px}
-.tama-grid{display:grid; grid-template-columns:1fr 1fr; gap:7px 10px}
 .gauge{display:flex; flex-direction:column; gap:3px}
 .g-head{display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:800; color:var(--ink2)}
 .g-head b{font-variant-numeric:tabular-nums; color:var(--ink)}
@@ -622,3 +620,340 @@ textarea.text-input{min-height:110px; resize:vertical; line-height:1.5}
 #confettiRoot{position:fixed; inset:0; z-index:75; pointer-events:none; overflow:hidden}
 .cf{position:absolute; width:9px; height:14px; border-radius:2px; animation:cfFall 1.25s ease-out forwards}
 @keyframes cfFall{0%{opacity:1; transform:translate(0,0) rotate(0)}100%{opacity:0; transform:translate(var(--dx,0),var(--dy,-140px)) rotate(var(--rot,360deg))}}
+
+
+/* =========================================================================
+   ↓↓↓ 유은이 원본 「테스트 용 🌀💓 2」 스타일 (00_head.html 5장 원문 · 변수는 .mw-orig 스코프)
+   ========================================================================= */
+.mw-orig{
+  color-scheme: light;
+  --cream:#FFF9F0; --cream2:#FFF1DE; --lav:#EFEAFF; --lav2:#DED5FF; --sky:#E3F2FF; --sky2:#CDE7FF;
+  --mint:#DFF7EE; --mint2:#BFEBDD; --peach:#FFE9DE; --peach2:#FFD4BF; --pink:#FFE4EF; --pink2:#FFC9DE;
+  --lemon:#FFF4C9; --lemon2:#FFE8A3;
+  --ink:#342B54; --ink2:#5B5280; --ink3:#6A618F; --line:#E7DFF7; --card:#FFFFFF;
+  --pri:#5B4FD6; --pri-d:#463ABB; --pri-soft:#ECE8FF; --pri-line:#C9C0FF;
+  --teal:#147A63; --teal-soft:#DDF6EE; --coral:#B9451F; --coral-soft:#FFE9DE;
+  --red:#C62839; --red-soft:#FFE1E5; --blue:#1E5FC0; --blue-soft:#DCEBFF;
+  --gold:#9A6B00; --gold-soft:#FFF1C4;
+  --shadow:0 10px 26px rgba(91,79,214,.10), 0 2px 6px rgba(52,43,84,.06);
+  --shadow-s:0 4px 12px rgba(91,79,214,.09);
+  --r:22px; --r-s:14px;
+  --tabh:60px; --laneh:92px; --toph:60px;
+  --font-t:'Jua','Pretendard',sans-serif;
+  --font-b:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;
+}
+@keyframes walkBob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-3px) rotate(1.5deg)}}
+@keyframes legL{0%,100%{transform:rotate(14deg)}50%{transform:rotate(-16deg)}}
+@keyframes legR{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(14deg)}}
+@keyframes jump{0%,100%{transform:translateY(0) scaleY(1)}25%{transform:translateY(-9px) scaleY(1.04)}55%{transform:translateY(0) scaleY(.94)}75%{transform:translateY(-3px)}}
+@keyframes waveBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px) rotate(2deg)}}
+@keyframes waveArm{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(-52deg)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%,98%{transform:scaleY(.12)}}
+@keyframes sproutSway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes cloudDrift{0%{transform:translateX(-8px)}50%{transform:translateX(8px)}100%{transform:translateX(-8px)}}
+@keyframes waveHand{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(-42deg)}}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+@keyframes popIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+.mz-sprout-soft{transform-origin:50px 22px;animation:sproutSway 3s ease-in-out infinite}
+.mz-eye{transform-origin:50px 56px;animation:blink 4.6s infinite}
+.mini-mozzi{width:40px;height:44px;flex:none;overflow:visible}
+.mz3d{overflow:visible}
+@keyframes walkBob{0%,100%{transform:translateY(0) rotate(-3.5deg) scaleY(.99)}50%{transform:translateY(-4px) rotate(3.5deg) scaleY(1.015)}}
+@keyframes mozziIdle{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-3px) rotate(1.5deg)}}
+@keyframes battleBob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
+/* ================= 모찌 키우기 · 꾸미기 · 100칸 도장판 · 스트릭 ================= */
+.pet-lv-chip{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:2px 9px;border-radius:999px;background:var(--pri-soft);color:var(--pri-d);font-size:11.5px;font-weight:800;border:1px solid var(--pri-line);white-space:nowrap;line-height:1.2}
+.pet-xpbar{height:9px;border-radius:999px;background:#EFEAFB;overflow:hidden;box-shadow:inset 0 1px 2px rgba(52,43,84,.08)}
+.pet-xpbar > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8B7CF6,#FF9CC4);transition:width .35s ease}
+.pet-streak-badge{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:999px;background:#FFE9DE;color:#8F3A1A;font-size:11.5px;font-weight:800;white-space:nowrap;border:1px solid #FFD0BC;line-height:1.2}
+.pet-streak-badge.done{background:#FFF1C4;color:#7A5200;border-color:#FFE29A}
+.pet-streak-badge.lost{background:#EFEBFF;color:#4B3F86;border-color:#D3CBFA}
+.phc-recover{margin-top:7px;display:flex;flex-direction:column;gap:4px}
+.phc-recover-btn{width:100%;min-height:44px;padding:6px 10px;font-size:12.5px;white-space:nowrap}
+.phc-recover-note{font-size:10.5px;font-weight:700;color:var(--ink3);text-align:center;line-height:1.3}
+.dec-streak-lost{margin-top:7px;display:flex;flex-direction:column;gap:6px;background:#FFF7E6;border:1.5px dashed #FFCF8A;border-radius:16px;padding:8px 10px}
+.dec-sl-txt{font-size:11.5px;font-weight:700;color:#7A5200;line-height:1.35}
+.dec-recover-btn{width:100%;min-height:44px;padding:6px 10px;font-size:12.5px;white-space:nowrap}
+.pet-coin-chip{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:800;color:#6F5200;background:var(--lemon);padding:3px 8px;border-radius:999px;white-space:nowrap;border:1px solid #FFE29A;line-height:1.2}
+@keyframes petReactBounce{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-9px) scale(1.06) rotate(-3deg)}65%{transform:translateY(-3px) scale(1.03) rotate(2deg)}}
+@keyframes petHeartUp{0%{opacity:0;transform:translateY(6px) scale(.7)}20%{opacity:1}100%{opacity:0;transform:translateY(-46px) scale(1.15)}}
+@keyframes petPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes petGlow{0%,100%{box-shadow:0 0 0 2px rgba(91,79,214,.18)}50%{box-shadow:0 0 0 5px rgba(255,156,196,.42)}}
+.pet-react svg,svg.pet-react{animation:petReactBounce .55s ease 2}
+.pet-heart{position:absolute;bottom:40%;font-size:15px;line-height:1;pointer-events:none;z-index:6;animation:petHeartUp 1.15s ease-out forwards;text-shadow:0 2px 4px rgba(52,43,84,.18)}
+
+/* 홈 요약 카드 · 맨 위 내 모찌 키우기 대시보드 */
+.pet-home-card{margin-top:0;background:#FFFFFF;border:1.5px solid #ECE5FB;border-radius:22px;padding:12px 12px 12px;box-shadow:0 10px 26px rgba(91,79,214,.12),0 2px 6px rgba(52,43,84,.06)}
+.mhd-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
+.mhd-title{font-family:var(--font-t);font-size:15.5px;color:var(--ink);display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.mhd-title b{font-family:var(--font-b);font-weight:800;font-size:12.5px;color:var(--pri-d)}
+.mhd-stage-name{font-family:var(--font-b);font-size:11.5px;font-weight:800;color:var(--pri-d);background:var(--pri-soft);border:1px solid var(--pri-line);padding:2px 7px;border-radius:999px;line-height:1.2;white-space:nowrap}
+.mhd-info-btn{flex:none;display:inline-flex;align-items:center;gap:2px;min-height:38px;padding:0 12px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font-size:12px;font-weight:800;color:var(--ink);box-shadow:var(--shadow-s);white-space:nowrap;cursor:pointer}
+.mhd-info-btn:active{transform:scale(.96)}
+.mhd-meta{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;font-size:11.5px;font-weight:800;color:var(--ink2);line-height:1.45;margin-bottom:8px}
+.mhd-meta > span{white-space:nowrap}
+.mhd-sep{color:#C3BBDD}
+.mhd-stage{position:relative;border-radius:16px;overflow:hidden}
+.mhd-stage .dec-stage{height:152px;margin-top:0;border-radius:16px;border:1.5px solid rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(91,79,214,.14)}
+.mhd-stage .dec-mozzi{bottom:2px}
+.mhd-stage .dec-mozzi svg{width:94px;height:104px}
+.mhd-mz-tap{position:absolute;left:50%;bottom:0;width:150px;height:126px;transform:translateX(-50%);z-index:6;border-radius:44% 44% 16px 16px;background:transparent;padding:0;border:0;cursor:pointer}
+.mhd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}
+.mhd-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:left;min-height:72px;min-width:0;padding:9px 10px;border-radius:16px;background:#FBF9FF;border:1.5px solid #E7E0F8;box-shadow:0 3px 8px rgba(91,79,214,.06);cursor:pointer}
+.mhd-tile:active{transform:scale(.98)}
+.mhd-tile.pink{background:linear-gradient(140deg,#FFF1F7 0%,#FFE3EF 100%);border-color:#FFD0E2}
+.mhd-tile-t{display:flex;align-items:center;gap:4px;max-width:100%;font-size:12px;font-weight:800;color:var(--ink);line-height:1.3;word-break:keep-all}
+.mhd-tile-t i{font-style:normal;color:#9A90C0;font-weight:800;margin-left:auto;flex:none}
+.mhd-tile-d{font-size:10.5px;font-weight:700;color:#7A72A0;line-height:1.35;word-break:keep-all}
+.mhd-recover{margin-top:8px}
+.dec-stage{position:relative;height:170px;margin-top:10px;border-radius:20px;overflow:hidden;border:1.5px solid rgba(255,255,255,.9);box-shadow:0 8px 18px rgba(91,79,214,.16);background:linear-gradient(180deg,#DDF1FF 0%,#F4F9FF 60%,#E7F6E4 60%,#CFEAC7 100%)}
+.dec-stage[data-period="noon"]{background:linear-gradient(180deg,#FFE0C2 0%,#FFF0DF 60%,#F4E4C8 60%,#E2CFA3 100%)}
+.dec-stage[data-period="night"]{background:linear-gradient(180deg,#2A2A5E 0%,#4A3F86 60%,#3B3566 60%,#2B274A 100%)}
+.dec-stage[data-season="autumn"]{box-shadow:inset 0 0 0 999px rgba(255,170,90,.05),0 8px 18px rgba(91,79,214,.16)}
+.dec-stage[data-season="winter"] .dec-ground{background:linear-gradient(180deg,#FFFFFF,#E6F1FF)}
+.dec-sky{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.dec-stage[data-period="morning"] .dec-celestial{position:absolute;left:16px;top:12px;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 40% 38%,#FFF7C2,#FFD65C);box-shadow:0 0 18px rgba(255,214,92,.75)}
+.dec-stage[data-period="noon"] .dec-celestial{position:absolute;right:22px;top:14px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 45% 40%,#FFF2B0,#FF9B5C);box-shadow:0 0 22px rgba(255,155,92,.75)}
+.dec-stage[data-period="night"] .dec-celestial{position:absolute;right:22px;top:12px;width:22px;height:22px;border-radius:50%;background:#FFF2A8;box-shadow:0 0 16px rgba(255,242,168,.7), -7px 2px 0 -1px #3B3566}
+.dec-star{position:absolute;width:2px;height:2px;border-radius:50%;background:#FFF7C2;opacity:.85;animation:decTwinkle 2.2s ease-in-out infinite}
+@keyframes decTwinkle{0%,100%{opacity:.25}50%{opacity:.95}}
+.dec-hill{position:absolute;left:-8%;right:-8%;bottom:38%;height:36px;background:radial-gradient(60% 100% at 22% 100%,#B9E6B0 99%,transparent 100%),radial-gradient(55% 100% at 76% 100%,#A6DDA6 99%,transparent 100%);opacity:.9;z-index:1}
+.dec-stage[data-period="night"] .dec-hill{filter:brightness(.55) saturate(.8)}
+.dec-ground{position:absolute;left:0;right:0;bottom:0;height:40%;background:linear-gradient(180deg,#CDEBC4,#B9DFAE);z-index:2}
+.dec-ground::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:rgba(255,255,255,.55)}
+.dec-road{position:absolute;left:0;right:0;bottom:10px;height:14px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.75) 0 10px,transparent 10px 20px);opacity:.55;z-index:2}
+.dec-stage .wx-layer{z-index:2}
+.dec-stage-badge{position:absolute;left:8px;top:8px;z-index:5;display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.88);border-radius:999px;padding:3px 8px;font-size:10px;font-weight:800;color:#342B54;box-shadow:0 2px 6px rgba(52,43,84,.14);pointer-events:none}
+.dec-stage-badge svg{width:12px;height:12px}
+.dec-bgitem{position:absolute;z-index:3;pointer-events:none}
+.dec-bgitem svg{width:100%;height:auto;display:block;filter:drop-shadow(0 3px 4px rgba(52,43,84,.16))}
+.dec-bg-tent{left:5px;bottom:4px;width:60px;z-index:4}
+.dec-bg-house{left:9px;bottom:22px;width:64px;z-index:2}
+.dec-bg-lamp{right:7px;bottom:18px;width:34px;z-index:4}
+.dec-bg-bike{right:3px;bottom:3px;width:62px;z-index:4}
+.dec-bg-cat{right:20%;bottom:4px;width:36px;z-index:5}
+.dec-bg-picnic{left:50%;bottom:3px;width:96px;margin-left:-48px;z-index:3}
+.dec-bg-campfire{right:22px;bottom:3px;width:46px;z-index:5}
+.dec-bg-snowman{right:16%;bottom:4px;width:38px;z-index:5}
+.dec-bg-rainbow{right:8px;top:8px;width:86px;z-index:1}
+.dec-bg-sakura{left:4px;bottom:2px;width:74px;z-index:2}
+.dec-mozzi{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:center;z-index:3;pointer-events:none}
+.dec-mozzi svg{width:102px;height:114px;overflow:visible;filter:drop-shadow(0 5px 5px rgba(52,43,84,.18))}
+.dec-mozzi.pet-react svg{animation:petReactBounce .55s ease 2}
+.dec-line{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:#fff;border:1.5px solid var(--pri-line);border-radius:14px;padding:5px 10px;font-size:11.5px;font-weight:800;color:var(--ink);box-shadow:var(--shadow-s);z-index:7;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+/* ---------- 서울 남산 밤 풍경 무대 + 레벨별 '모찌의 집' ---------- */
+.dec-stage.seoul-night{background:#14102E}
+.dec-stage.seoul-night[data-period="noon"],.dec-stage.seoul-night[data-season="autumn"]{box-shadow:0 8px 18px rgba(91,79,214,.16)}
+.dec-stage.seoul-night[data-season="winter"] .dec-ground{background:linear-gradient(180deg,rgba(12,10,34,0) 0%,rgba(14,11,38,.72) 38%,rgba(10,8,28,.94) 100%)}
+.dec-seoul{position:absolute;inset:0;background-image:url(assets/bg/bg_seoul_night.jpg);background-size:cover;background-position:center 45%;background-repeat:no-repeat;z-index:0}
+.dec-stage.seoul-night .wx-layer{z-index:3}
+.dec-stage.seoul-night .dec-celestial,.dec-stage.seoul-night .dec-hill,.dec-stage.seoul-night .dec-road{display:none}
+.dec-stage.seoul-night .dec-ground{height:27%;background:linear-gradient(180deg,rgba(12,10,34,0) 0%,rgba(14,11,38,.72) 38%,rgba(10,8,28,.94) 100%);pointer-events:none}
+.dec-stage.seoul-night .dec-ground::before{content:"";position:absolute;left:0;right:0;top:34%;height:2px;background:linear-gradient(90deg,transparent 1%,rgba(255,214,150,.42) 18%,rgba(190,170,255,.45) 52%,rgba(255,214,150,.35) 82%,transparent 99%);box-shadow:0 0 8px rgba(255,214,150,.45)}
+.dec-stage.seoul-night .dec-star{opacity:.68}
+.dec-stage.seoul-night .dec-line{top:34px}
+.dec-mozzi-halo{position:absolute;left:57%;bottom:2px;width:150px;height:112px;transform:translateX(-50%);z-index:2;pointer-events:none;background:radial-gradient(50% 52% at 50% 56%,rgba(255,236,196,.36) 0%,rgba(255,214,168,.17) 44%,transparent 72%);filter:blur(2px)}
+.dec-stage.seoul-night .dec-mozzi{left:14%;right:0;bottom:8px;z-index:4}
+.dec-stage.seoul-night .dec-mozzi svg{filter:drop-shadow(0 0 7px rgba(255,241,206,.6)) drop-shadow(0 5px 5px rgba(10,8,30,.5))}
+.mhd-stage.has-seoul .dec-line{top:34px}
+.mhd-stage .dec-mozzi-halo{left:57%;bottom:0;width:122px;height:92px}
+.mhd-stage .dec-stage.seoul-night .dec-mozzi{left:14%;right:0;bottom:3px}
+.dec-house{position:absolute;left:10px;bottom:5px;width:84px;height:auto;padding:0;margin:0;border:0;background:none;z-index:5;cursor:pointer;pointer-events:auto;filter:drop-shadow(0 4px 6px rgba(8,6,24,.5));-webkit-tap-highlight-color:transparent}
+.dec-house svg{display:block;width:100%;height:auto;overflow:visible}
+.dec-house:active{transform:scale(.96)}
+.mhd-stage .dec-house{left:9px;bottom:4px;width:76px}
+.dec-house-badge{position:absolute;right:7px;top:6px;z-index:7;display:inline-flex;align-items:center;gap:3px;max-width:62%;padding:3px 8px;border-radius:999px;background:rgba(18,14,46,.64);border:1px solid rgba(255,255,255,.36);color:#FFF6E4;font-size:9.5px;font-weight:800;line-height:1.25;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(8,6,24,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+.dec-house-badge:active{transform:scale(.96)}
+.dec-house-badge .dhb-emo{font-size:10.5px;flex:none}
+.dec-stage.seoul-night .dec-bgitem svg{filter:drop-shadow(0 3px 5px rgba(8,6,24,.55))}
+.dec-stage.seoul-night .dec-bg-house{left:auto;right:8px;bottom:24px;width:54px}
+.dec-stage.seoul-night .dec-bg-lamp{bottom:20px}
+/* 모찌의 집 진화 5단계 미리보기 */
+.house-tiers{display:flex;flex-direction:column;gap:6px;max-height:min(56vh,440px);overflow-y:auto;padding-right:3px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.house-tiers::-webkit-scrollbar{width:5px}
+.house-tiers::-webkit-scrollbar-thumb{background:#D9CFF5;border-radius:999px}
+.ht-row{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:16px;border:1.5px solid #E9E2FA;background:#FBF9FF}
+.ht-row.now{border-color:#B9A6F5;background:linear-gradient(135deg,#F2ECFF,#FFF6E8);box-shadow:0 0 0 2px rgba(91,79,214,.12)}
+.ht-row.done{opacity:.88}
+.ht-row.next .ht-art{filter:grayscale(.35) opacity(.78)}
+.ht-art{width:46px;height:50px;flex:none;display:flex;align-items:center;justify-content:center}
+.ht-art svg{width:100%;height:100%;display:block;overflow:visible}
+.ht-info{flex:1;min-width:0}
+.ht-top{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:800;color:var(--ink);white-space:nowrap;min-width:0}
+.ht-top b{flex:none;font-size:10.5px;color:var(--pri-d);background:var(--pri-soft);border:1px solid var(--pri-line);border-radius:999px;padding:1px 6px;line-height:1.25}
+.ht-top .ht-nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ht-tag{flex:none;margin-left:auto;font-size:9.5px;font-weight:800;border-radius:999px;padding:2px 6px;white-space:nowrap;line-height:1.3}
+.ht-tag.now{background:var(--pri);color:#fff}
+.ht-tag.done{background:#E5F6EC;color:#2D7A4A}
+.ht-tag.locked{background:#F0EDF8;color:#8B82AD}
+.ht-desc{font-size:10.5px;font-weight:700;color:var(--ink2);line-height:1.35;margin-top:1px;word-break:keep-all}
+.ht-unlock{display:inline-flex;align-items:center;margin-top:4px;padding:2px 7px;border-radius:999px;background:#E3F2FF;border:1px solid #A9D2FF;color:#1B4F8A;font-size:9.5px;font-weight:800;line-height:1.35;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* 🌍 레벨별 세계 배경 (Lv.1~3 서울 · Lv.4~5 일본 · Lv.6 싱가포르 · Lv.7 몰디브 · Lv.8 프랑스 · Lv.9 우주 · Lv.10 은하계) */
+.dec-stage.seoul-night[data-world="seoul"] .dec-seoul{background-image:url(assets/bg/bg_seoul_night.jpg);background-position:center 45%}
+.dec-stage.seoul-night[data-world="japan"] .dec-seoul{background-image:url(assets/bg/bg_japan.jpg);background-position:center 30%}
+.dec-stage.seoul-night[data-world="singapore"] .dec-seoul{background-image:url(assets/bg/bg_singapore.jpg);background-position:center 34%}
+.dec-stage.seoul-night[data-world="maldives"] .dec-seoul{background-image:url(assets/bg/bg_maldives.jpg);background-position:center 36%}
+.dec-stage.seoul-night[data-world="france"] .dec-seoul{background-image:url(assets/bg/bg_france.jpg);background-position:center 24%}
+.dec-stage.seoul-night[data-world="space"] .dec-seoul{background-image:url(assets/bg/bg_space.jpg);background-position:center 44%}
+.dec-stage.seoul-night[data-world="galaxy"] .dec-seoul{background-image:url(assets/bg/bg_galaxy.jpg);background-position:center 44%}
+/* 🇲🇻 몰디브: 밝은 노을 해변을 살리도록 아래 스크림을 부드럽고 푸르게 */
+.dec-stage.seoul-night[data-world="maldives"]{background:#1B4C6E}
+.dec-stage.seoul-night[data-world="maldives"] .dec-ground{height:23%;background:linear-gradient(180deg,rgba(6,36,58,0) 0%,rgba(8,46,70,.20) 44%,rgba(6,32,52,.48) 100%)}
+.dec-stage.seoul-night[data-world="maldives"] .dec-ground::before{background:linear-gradient(90deg,transparent 1%,rgba(255,236,190,.38) 18%,rgba(180,255,244,.42) 52%,rgba(255,224,170,.34) 82%,transparent 99%);box-shadow:0 0 8px rgba(255,238,200,.35)}
+.dec-stage.seoul-night[data-world="maldives"] .dec-house{filter:drop-shadow(0 3px 5px rgba(30,44,66,.55)) drop-shadow(0 0 1px rgba(20,30,50,.5))}
+.dec-stage.seoul-night[data-world="maldives"] .dec-house-badge{background:rgba(16,40,62,.66)}
+.dec-stage.seoul-night[data-world="maldives"] .dec-mozzi svg{filter:drop-shadow(0 2px 4px rgba(40,36,70,.42)) drop-shadow(0 0 6px rgba(255,248,232,.45))}
+.dec-stage.seoul-night[data-world="maldives"] .dec-loc{background:rgba(16,40,62,.68)}
+.dec-loc{position:absolute;left:8px;top:33px;z-index:5;display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;background:rgba(18,14,46,.64);border:1px solid rgba(255,255,255,.36);color:#FFF6E4;font-size:9.5px;font-weight:800;line-height:1;letter-spacing:-.1px;white-space:nowrap;box-shadow:0 2px 8px rgba(8,6,24,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis}
+.mhd-stage .dec-loc{top:31px;height:19px;font-size:9px;padding:0 6px}
+@media (max-width:350px){.dec-loc{font-size:9px;padding:0 6px;left:6px}}
+/* ✈️ 여행지 고르기 버튼(위치 배지) — 누를 수 있다는 걸 보여 주는 ▾ 힌트 + 넉넉한 터치 영역(44px) */
+.dec-loc-btn{pointer-events:auto;cursor:pointer;z-index:8;border-color:rgba(255,255,255,.55);-webkit-tap-highlight-color:transparent;transition:transform .1s ease,background .15s ease}
+.dec-loc-btn::before{content:"";position:absolute;inset:-13px -12px;border-radius:999px}
+.dec-loc-btn:active{transform:scale(.95)}
+.dec-loc-chev{font-size:9px;line-height:1;margin-left:3px;opacity:.95;flex:none}
+/* ✈️ 여행지 고르기 모달 */
+.travel-list{display:flex;flex-direction:column;gap:7px}
+.tv-row{display:flex;align-items:center;gap:9px;width:100%;min-height:56px;padding:6px 9px 6px 6px;border-radius:16px;border:1.5px solid #E9E2FA;background:#FBF9FF;text-align:left;min-width:0;-webkit-tap-highlight-color:transparent;transition:transform .1s ease}
+.tv-row:active{transform:scale(.985)}
+.tv-row.now{border-color:#B9A6F5;background:linear-gradient(135deg,#F2ECFF,#FFF6E8);box-shadow:0 0 0 2px rgba(91,79,214,.14)}
+.tv-row.open{border-color:#DED5FF;background:#fff}
+.tv-row.locked{opacity:.56;background:#F5F3FB;border-color:#EAE6F4;cursor:not-allowed}
+.tv-thumb{flex:none;width:58px;height:42px;border-radius:12px;background-size:cover;background-position:center;background-color:#D9D2F2;box-shadow:inset 0 0 0 1px rgba(52,43,84,.14)}
+.tv-row.locked .tv-thumb{filter:grayscale(.75)}
+.tv-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tv-top{display:flex;align-items:center;flex-wrap:wrap;gap:3px 5px;min-width:0}
+.tv-range{flex:none;font-size:10px;font-weight:800;color:var(--pri-d);background:var(--pri-soft);border:1px solid var(--pri-line);border-radius:999px;padding:1px 6px;line-height:1.3;white-space:nowrap}
+.tv-name{font-family:var(--font-t);font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tv-tag{margin-left:auto;flex:none;font-size:9.5px;font-weight:800;border-radius:999px;padding:2px 7px;line-height:1.3;white-space:nowrap}
+.tv-tag.now{background:var(--pri);color:#fff}
+.tv-tag.open{background:#E3F2FF;border:1px solid #A9D2FF;color:#1B4F8A}
+.tv-tag.locked{background:#ECE9F6;color:#6F6792}
+.tv-sub{font-size:10.5px;font-weight:700;color:var(--ink3);line-height:1.35;word-break:keep-all;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.travel-home-btn{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:46px;margin-top:10px;padding:0 12px;border-radius:14px;border:1.5px solid #DED5FF;background:linear-gradient(135deg,#F3EEFF,#FFEFF7);color:var(--pri-d);font-size:13px;font-weight:800;white-space:nowrap}
+.travel-home-btn span{font-weight:800;color:#5B4FD6}
+.travel-home-btn:active{transform:scale(.98)}
+.travel-home-note{display:flex;align-items:center;justify-content:center;min-height:42px;margin-top:10px;padding:0 12px;border-radius:14px;background:#F4F2FB;color:#7A7494;font-size:12px;font-weight:800;white-space:nowrap}
+@media (max-width:350px){.tv-thumb{width:48px;height:38px}.tv-name{font-size:12.5px}}
+.dec-pal{position:absolute;right:10px;bottom:4px;z-index:7;width:46px;height:46px;padding:0;border:0;background:none;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 3px 4px rgba(8,6,24,.42));transition:transform .12s ease}
+.dec-pal svg{display:block;width:100%;height:100%;overflow:visible;transform-origin:50% 100%}
+.dec-pal:active{transform:scale(.94)}
+.dec-pal.pal-bounce svg{animation:petReactBounce .55s ease 2}
+.mhd-stage .dec-pal{width:42px;height:42px;right:9px;bottom:3px}
+@media (max-width:350px){.dec-pal{right:6px;width:42px;height:42px}}
+.mhd-pal{display:inline-flex;align-items:center;gap:2px;color:var(--pri-d)}
+/* ---------- 🥚 다마고치 키우기 (내 모찌 홈 카드) ---------- */
+.tama-panel{margin-top:9px;padding:9px 10px 10px;border-radius:18px;background:linear-gradient(160deg,#F8F4FF 0%,#FFF8F2 100%);border:1.5px solid #E9E1FB;box-shadow:0 3px 8px rgba(91,79,214,.06);min-width:0}
+.tama-mood{display:flex;align-items:center;gap:5px;min-width:0;min-height:28px;padding:4px 9px;margin-bottom:8px;border-radius:12px;background:#fff;border:1.5px solid #E7E0FA;font-size:11.5px;font-weight:800;color:var(--ink);line-height:1.3;overflow:hidden}
+.tama-mood .tm-emo{font-size:15px;line-height:1;flex:none}
+.tama-mood .tm-tx{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tama-mood .tm-tx b{font-weight:800;color:inherit}
+.tama-mood .tm-sub{flex:none;margin-left:auto;font-size:10px;font-weight:800;color:#8B82B3;white-space:nowrap}
+.tama-mood.need{border-color:#FFD39B;background:#FFF8EC;color:#7A4B00}
+.tama-mood.need .tm-sub{color:#B4690E}
+.tama-mood.good{border-color:#FFD0E2;background:#FFF3F8;color:#8E2F60}
+.tama-mood.good .tm-sub{color:#C05A8E}
+.tama-mood.sleep{border-color:#C9C6F5;background:#F0EEFF;color:#3A3480}
+.tama-mood.sleep .tm-sub{color:#5B55A8}
+.tama-gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
+.tama-g{min-width:0}
+.tg-head{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px;font-weight:800;color:var(--ink2);line-height:1.25;margin-bottom:3px}
+.tg-lb{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tg-val{flex:none;font-weight:800;font-size:11px;color:var(--ink);font-variant-numeric:tabular-nums}
+.tg-bar{height:9px;border-radius:999px;background:#E9E3F7;overflow:hidden;box-shadow:inset 0 1px 2px rgba(52,43,84,.09)}
+.tg-bar i{display:block;height:100%;width:0;border-radius:999px;transition:width .3s ease}
+.tama-g[data-g="hunger"] .tg-bar i{background:linear-gradient(90deg,#FFC86B,#FF9A3C)}
+.tama-g[data-g="happy"] .tg-bar i{background:linear-gradient(90deg,#FFAAD2,#FF74AE)}
+.tama-g[data-g="clean"] .tg-bar i{background:linear-gradient(90deg,#8EDDF8,#4FB3F0)}
+.tama-g[data-g="energy"] .tg-bar i{background:linear-gradient(90deg,#BCACFF,#8668F2)}
+.tama-g.low .tg-lb{color:#C2410C}
+.tama-g.low .tg-val{color:#D9211B}
+.tama-g.low .tg-bar{background:#FFE3D6;animation:tamaLowPulse 1.3s ease-in-out infinite}
+.tama-g.low .tg-bar i{background:linear-gradient(90deg,#FF8A5B,#EF3B30)}
+@keyframes tamaLowPulse{0%,100%{box-shadow:inset 0 1px 2px rgba(52,43,84,.09),0 0 0 0 rgba(239,59,48,0)}50%{box-shadow:inset 0 1px 2px rgba(52,43,84,.09),0 0 0 3px rgba(239,59,48,.22)}}
+.tama-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:9px}
+.tama-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;min-width:0;padding:5px 2px 6px;border-radius:14px;border:1.5px solid #E4DCF7;background:#fff;box-shadow:0 2px 6px rgba(91,79,214,.09);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .08s ease,box-shadow .12s ease}
+.tama-btn .tb-emo{font-size:20px;line-height:1}
+.tama-btn .tb-lb{font-size:10.5px;font-weight:800;color:var(--ink);line-height:1.2;white-space:nowrap;letter-spacing:-.2px}
+.tama-btn.b-feed{background:linear-gradient(150deg,#FFF9EC,#FFEFD2);border-color:#FFE0AE}
+.tama-btn.b-play{background:linear-gradient(150deg,#FFF3F8,#FFE2EF);border-color:#FFCFE2}
+.tama-btn.b-wash{background:linear-gradient(150deg,#F0FAFF,#DDF2FE);border-color:#BFE6FB}
+.tama-btn.b-sleep{background:linear-gradient(150deg,#F4F2FF,#E4E0FF);border-color:#CFC8F8}
+.tama-btn.b-sleep.on-sleep{background:linear-gradient(150deg,#FFF6DD,#FFE9B8);border-color:#FFD27A}
+.tama-btn:active{transform:scale(.93)}
+.tama-btn.dim{opacity:.6}
+.tama-btn.tb-nudge .tb-emo{animation:tamaNudge .45s ease 2}
+@keyframes tamaNudge{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg) scale(1.12)}75%{transform:rotate(14deg) scale(1.12)}}
+/* 무대: 자는 중 밤 오버레이 + Zzz + 눈 감음 */
+.tama-night{position:absolute;inset:0;z-index:5;pointer-events:none;background:radial-gradient(85% 75% at 50% 88%,rgba(26,22,74,.30) 0%,rgba(10,8,40,.78) 100%);box-shadow:inset 0 0 0 1px rgba(160,150,255,.25)}
+.tama-night::before{content:"";position:absolute;inset:0;background-image:radial-gradient(1.6px 1.6px at 18% 24%,#FFF7C2 60%,transparent 62%),radial-gradient(1.6px 1.6px at 68% 16%,#FFF7C2 60%,transparent 62%),radial-gradient(1.6px 1.6px at 86% 46%,#FFF7C2 60%,transparent 62%),radial-gradient(1.6px 1.6px at 36% 10%,#FFF7C2 60%,transparent 62%),radial-gradient(2px 2px at 76% 62%,#FFF2A8 60%,transparent 62%);opacity:.85;animation:tamaTwinkle 2.4s ease-in-out infinite}
+.tama-night::after{content:"🌙";position:absolute;right:12px;top:32px;font-size:20px;line-height:1;filter:drop-shadow(0 0 6px rgba(255,242,168,.85));animation:tamaMoonFloat 3s ease-in-out infinite}
+@keyframes tamaTwinkle{0%,100%{opacity:.35}50%{opacity:.95}}
+@keyframes tamaMoonFloat{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-3px) rotate(4deg)}}
+.tama-zzz{position:absolute;left:57%;top:20%;z-index:7;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;font-family:var(--font-b);font-weight:800;color:#EDE8FF;text-shadow:0 0 7px rgba(150,138,255,.9);line-height:1}
+.tama-zzz i{font-style:normal;animation:tamaZzz 1.9s ease-in-out infinite}
+.tama-zzz i:nth-child(1){font-size:14px}
+.tama-zzz i:nth-child(2){font-size:11.5px;margin-left:7px;animation-delay:.35s}
+.tama-zzz i:nth-child(3){font-size:9px;margin-left:13px;animation-delay:.7s}
+@keyframes tamaZzz{0%{opacity:0;transform:translateY(4px) scale(.8)}35%{opacity:1}100%{opacity:0;transform:translateY(-14px) scale(1.1)}}
+.dec-mozzi.tama-sleep svg{animation:tamaBreath 2.8s ease-in-out infinite;filter:drop-shadow(0 0 9px rgba(160,150,255,.55)) drop-shadow(0 5px 5px rgba(10,8,30,.5))}
+.dec-mozzi.tama-sleep .mz-eye{transform:scaleY(.16);transform-box:fill-box;transform-origin:center}
+@keyframes tamaBreath{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.97)}}
+/* 무대 위 응가·먼지 (콕 누르면 반짝하며 사라짐) */
+.tama-poop-wrap{position:absolute;inset:0;z-index:9;pointer-events:none}
+.tama-poop{position:absolute;width:44px;height:44px;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.tama-poop.p1{left:27%;bottom:2px}
+.tama-poop.p2{right:15%;bottom:8px}
+.tama-poop .tp-emo{position:relative;z-index:1;font-size:23px;line-height:1;filter:drop-shadow(0 2px 3px rgba(8,6,24,.5));animation:tamaPoopWig 1.8s ease-in-out infinite}
+.tama-poop .tp-ring{position:absolute;inset:4px;border-radius:50%;border:2px dashed rgba(255,255,255,.9);opacity:.85;animation:tamaRing 1.6s ease-out infinite}
+.tama-poop:active{transform:scale(.88)}
+@keyframes tamaPoopWig{0%,100%{transform:translateY(0) rotate(-7deg)}50%{transform:translateY(-3px) rotate(7deg)}}
+@keyframes tamaRing{0%{transform:scale(.78);opacity:.9}100%{transform:scale(1.28);opacity:0}}
+/* 돌봄 파티클 · 모찌 애니메이션 */
+.tama-fx{position:absolute;font-size:17px;line-height:1;pointer-events:none;z-index:8;animation:tamaFxUp 1.25s ease-out forwards;text-shadow:0 2px 4px rgba(52,43,84,.22)}
+@keyframes tamaFxUp{0%{opacity:0;transform:translateY(8px) translateX(0) scale(.6) rotate(0)}18%{opacity:1}100%{opacity:0;transform:translateY(-56px) translateX(var(--dx,0px)) scale(1.18) rotate(var(--rot,0deg))}}
+.dec-mozzi.tama-eat svg{animation:tamaEat .42s ease 2}
+.dec-mozzi.tama-play svg{animation:tamaPlay .5s ease 2}
+.dec-mozzi.tama-wash svg{animation:tamaWash .36s ease 2}
+.dec-mozzi.tama-pat svg{animation:petReactBounce .5s ease 2}
+@keyframes tamaEat{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(2px) scale(1.07,.93)}60%{transform:translateY(-3px) scale(.96,1.06)}}
+@keyframes tamaPlay{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-14px) rotate(-6deg)}50%{transform:translateY(0) rotate(0)}75%{transform:translateY(-10px) rotate(5deg)}}
+@keyframes tamaWash{0%,100%{transform:rotate(0)}20%{transform:rotate(-7deg)}40%{transform:rotate(7deg)}60%{transform:rotate(-5deg)}80%{transform:rotate(5deg)}}
+.tama-line{animation:tamaLinePop .22s ease}
+@keyframes tamaLinePop{0%{transform:translateX(-50%) scale(.82);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
+
+/* =========================================================================
+   유은이 원본 스킨 통합 보정 (모찌월드 × 라운지 15)
+   - 원본 CSS 변수는 .mw-orig 안에서만 적용해 다른 탭(학습·만들기·산책·도장)과 라운지 15 카드에 영향을 주지 않는다.
+   ========================================================================= */
+.mw-orig{font-family:var(--font-b);color:var(--ink);line-height:1.45}
+.mw-orig .modal-title{font-family:var(--font-t);font-size:18px;font-weight:800;color:var(--ink);margin:0 0 4px}
+.mw-orig .modal-desc{font-size:12px;font-weight:700;color:var(--ink2);line-height:1.55;margin:0 0 8px;word-break:keep-all}
+.mw-orig .modal-desc b{color:var(--ink);font-weight:800}
+.mw-orig .modal-btns{display:flex;gap:8px;margin-top:10px}
+.mw-orig .modal-btns .btn{flex:1;height:44px}
+#sheetBody .mw-orig .modal-title{display:none}
+.mw-orig .btn.pri{background:linear-gradient(180deg,#7B6CF6,#5B4FD6);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(91,79,214,.32)}
+.mw-orig .btn.soft{background:var(--pri-soft);color:var(--pri-d);border-color:var(--pri-line)}
+.mw-orig .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+/* 배경 그리드 잠금 상태 */
+.bg-card.locked{opacity:.58}
+.bg-card .bg-on.lock{background:rgba(52,43,84,.72)}
+/* 펫 친구 카드 · 산책 · 퀴즈 · 인트로의 원본 모찌 SVG 크기 */
+.pet-card2 .pe{display:flex;align-items:center;justify-content:center;height:58px}
+.pet-card2 .pe svg{width:56px;height:56px;display:block;overflow:visible}
+.walk-mochi{font-size:1px}
+.walk-mochi svg{width:92px;height:104px;overflow:visible;filter:drop-shadow(0 4px 5px rgba(0,0,0,.3))}
+.walk-pet{display:flex;align-items:flex-end}
+.walk-pet svg{width:44px;height:44px;overflow:visible;filter:drop-shadow(0 3px 4px rgba(0,0,0,.3))}
+.fb-mochi svg{width:56px;height:62px;flex:none;overflow:visible}
+.intro-body .ib-mochi{font-size:1px;display:flex;justify-content:center}
+.intro-body .ib-mochi svg{width:112px;height:126px;overflow:visible}
+/* 꾸미기 탭 무대: 홈 카드보다 살짝 큰 무대 */
+.deco-mw .dec-stage{height:196px}
+.deco-mw .dec-mozzi svg{width:108px;height:120px}
+.deco-mw .dec-house{left:10px;bottom:5px;width:84px}
+.deco-mw .dec-house-badge{top:7px}
+/* 무대 위 응가·먼지 버튼 글자색 */
+.tama-poop{background:none;border:0;padding:0}

@@ -48,118 +48,362 @@ function drawWrapped(ctx, text, cx, cy, maxW, lineH, maxLines) {
 /* ------------------------------------------------------------------ *
  * 1. 데이터 (제작명세서의 이름·수치·목록을 그대로 사용)
  * ------------------------------------------------------------------ */
-const LEVELS = [
-  { lv: 1, xp: 0, name: '아기 모찌', house: '낡은 오두막', he: '🛖' },
-  { lv: 2, xp: 40, name: '새싹 모찌', house: '따뜻한 나무집', he: '🏠' },
-  { lv: 3, xp: 100, name: '꽃봉오리 모찌', house: '벽돌 2층집', he: '🏡' },
-  { lv: 4, xp: 180, name: '별빛 모찌', house: '유리 테라스 빌라', he: '🏢' },
-  { lv: 5, xp: 280, name: '황금 왕관 모찌', house: '남산 뷰 드림 하우스', he: '🏙️' },
-  { lv: 6, xp: 400, name: '한옥 정원 모찌', house: '한옥 정원채', he: '🏯' },
-  { lv: 7, xp: 550, name: '별빛 온실 모찌', house: '별빛 온실 저택', he: '🏛️' },
-  { lv: 8, xp: 730, name: '구름 타워 모찌', house: '구름 타워 하우스', he: '🏰' },
-  { lv: 9, xp: 940, name: '크리스탈 모찌', house: '크리스탈 캐슬', he: '💎' },
-  { lv: 10, xp: 1200, name: '황금 궁전 모찌', house: '남산 뷰 황금 궁전', he: '👑' },
+/* =========================================================================
+   1) 유은이 원본 데이터 (「테스트 용 🌀💓 2」 10_pet.js 원문 그대로)
+   - PET_LEVELS · PET_HOUSES · PET_STAGE_BGS · PET_ITEMS · PET_FRIENDS · PET_MILESTONES
+   ========================================================================= */
+/* ---------- 성장 단계 (10단계 · Lv.1~Lv.10) ---------- */
+const PET_LEVELS = [
+  { lv: 1, name: '아기 모찌', xp: 0, emoji: '🍼', desc: '갓 태어난 말랑 모찌' },
+  { lv: 2, name: '새싹 모찌', xp: 40, emoji: '🌱', desc: '새싹이 쑥쑥 자라요' },
+  { lv: 3, name: '꽃봉오리 모찌', xp: 100, emoji: '🌸', desc: '꽃봉오리를 활짝 피워 가요' },
+  { lv: 4, name: '별빛 모찌', xp: 180, emoji: '✨', desc: '반짝반짝 별빛이 나요' },
+  { lv: 5, name: '황금 왕관 모찌', xp: 280, emoji: '👑', desc: '모찌월드 최고의 모찌!' },
+  { lv: 6, name: '한옥 정원 모찌', xp: 400, emoji: '🏯', desc: '기와 처마 아래 정원을 걷는 모찌' },
+  { lv: 7, name: '별빛 온실 모찌', xp: 550, emoji: '🌿', desc: '별빛과 꽃이 가득한 온실 속 모찌' },
+  { lv: 8, name: '구름 타워 모찌', xp: 730, emoji: '☁️', desc: '구름 위 전망대에서 무지개를 보는 모찌' },
+  { lv: 9, name: '크리스탈 모찌', xp: 940, emoji: '💎', desc: '보석 결정처럼 반짝이는 모찌' },
+  { lv: 10, name: '황금 궁전 모찌', xp: 1200, emoji: '🌟', desc: '남산 뷰 황금 궁전의 주인공 모찌!' }
+];
+const PET_MAX_LEVEL = PET_LEVELS.length;
+function petLevelInfo(xp) {
+  xp = Math.max(0, +xp || 0);
+  let cur = PET_LEVELS[0], next = null;
+  for (let i = 0; i < PET_LEVELS.length; i++) {
+    if (xp >= PET_LEVELS[i].xp) { cur = PET_LEVELS[i]; next = PET_LEVELS[i + 1] || null; }
+  }
+  const pct = next ? Math.max(0, Math.min(100, Math.round((xp - cur.xp) / (next.xp - cur.xp) * 100))) : 100;
+  return { lv: cur.lv, name: cur.name, emoji: cur.emoji, desc: cur.desc, min: cur.xp, next: next ? next.xp : null, nextLv: next ? next.lv : null, nextName: next ? next.name : null, toNext: next ? Math.max(0, next.xp - xp) : 0, pct: pct };
+}
+
+/* ---------- 모찌의 집: 모찌 레벨에 따라 함께 진화하는 집 (Lv.1~10) ---------- */
+const PET_HOUSES = [
+  { lv: 1, name: '낡은 오두막', emoji: '🛖', desc: '덕지덕지 테이프를 붙인 낡은 오두막. 그래도 우리 집!' },
+  { lv: 2, name: '따뜻한 나무집', emoji: '🏡', desc: '울퉁불퉁 나무를 다듬어 꾸민 아늑한 나무집이에요.' },
+  { lv: 3, name: '벽돌 2층집', emoji: '🏘️', desc: '벽돌로 올린 2층집! 줄무늬 차양과 꽃상자가 생겼어요.' },
+  { lv: 4, name: '유리 테라스 빌라', emoji: '🏙️', desc: '큰 유리창과 옥상 정원, 반짝 조명이 있는 멋진 빌라!' },
+  { lv: 5, name: '남산 뷰 드림 하우스', emoji: '🏰', desc: '황금빛 지붕과 탑, 분수까지! 남산이 내려다보이는 꿈의 저택!' },
+  { lv: 6, name: '한옥 정원채', emoji: '🏯', desc: '처마가 곱게 굽은 기와 한옥! 연못과 소나무 정원이 있는 정원채예요.' },
+  { lv: 7, name: '별빛 온실 저택', emoji: '🌿', desc: '유리 돔 천장으로 별빛이 쏟아지는 온실 저택. 꽃과 반딧불이 반짝여요.' },
+  { lv: 8, name: '구름 타워 하우스', emoji: '☁️', desc: '구름 위로 쑥 올라간 하늘 전망대 타워! 무지개가 걸려 있어요.' },
+  { lv: 9, name: '크리스탈 캐슬', emoji: '💎', desc: '보석 결정으로 빛나는 크리스탈 성! 밤마다 무지개빛으로 반짝여요.' },
+  { lv: 10, name: '남산 뷰 황금 궁전', emoji: '👑', desc: '남산이 내려다보이는 최고의 황금 궁전! 왕관 지붕과 황금 분수, 별빛 축제가 펼쳐져요.' }
+];
+function petHouseInfo(lv) {
+  lv = Math.max(1, Math.min(PET_HOUSES.length, Math.round(+lv || 1)));
+  return PET_HOUSES[lv - 1];
+}
+
+/* ---------- 🌍 레벨별 세계 배경 (Lv.1~10) ----------
+   Lv.1~3 🇰🇷 서울·남산 / Lv.4~5 🇯🇵 일본·도쿄타워 / Lv.6 🇸🇬 싱가포르·마리나 베이 /
+   Lv.7 🇲🇻 몰디브·바다 앞 / Lv.8 🇫🇷 프랑스·에펠탑 / Lv.9 🪐 우주·달 표면 / Lv.10 🌌 은하계 */
+const PET_STAGE_BGS = [
+  { minLv: 1, key: 'seoul', img: 'assets/bg/bg_seoul_night.jpg', loc: '📍 서울 · 남산', place: '서울 · 남산', modal: '📍 서울 · 남산 배경' },
+  { minLv: 4, key: 'japan', img: 'assets/bg/bg_japan.jpg', loc: '🇯🇵 일본 · 도쿄', place: '일본 · 도쿄타워', modal: '✈️ 배경 해금 · 🇯🇵 일본 배경' },
+  { minLv: 6, key: 'singapore', img: 'assets/bg/bg_singapore.jpg', loc: '🇸🇬 싱가포르', place: '싱가포르 · 마리나 베이', modal: '✈️ 배경 해금 · 🇸🇬 싱가포르 배경' },
+  { minLv: 7, key: 'maldives', img: 'assets/bg/bg_maldives.jpg', loc: '🇲🇻 몰디브', place: '몰디브 · 바다 앞', modal: '✈️ 배경 해금 · 🇲🇻 몰디브 배경' },
+  { minLv: 8, key: 'france', img: 'assets/bg/bg_france.jpg', loc: '🇫🇷 프랑스 · 파리', place: '프랑스 · 에펠탑', modal: '✈️ 배경 해금 · 🇫🇷 프랑스 배경' },
+  { minLv: 9, key: 'space', img: 'assets/bg/bg_space.jpg', loc: '🪐 우주', place: '우주 · 달 표면', modal: '✈️ 배경 해금 · 🪐 우주 배경' },
+  { minLv: 10, key: 'galaxy', img: 'assets/bg/bg_galaxy.jpg', loc: '🌌 은하계', place: '은하계', modal: '✈️ 배경 해금 · 🌌 은하계 배경' }
+];
+function petStageBg(lv) {
+  lv = Math.max(1, Math.min(10, Math.round(+lv || 1)));
+  let cur = PET_STAGE_BGS[0];
+  for (let i = 0; i < PET_STAGE_BGS.length; i++) if (lv >= PET_STAGE_BGS[i].minLv) cur = PET_STAGE_BGS[i];
+  return cur;
+}
+/* ---------- ✈️ 여행지: 내 레벨 이하의 나라·세계를 자유롭게 골라 다니기 ----------
+   - 고른 여행지는 전용 저장 키(mw_visit_world)에만 저장하고, 레벨·XP·코인은 건드리지 않는다.
+   - 저장된 여행지가 없거나 내 레벨보다 높은 곳이면 내 레벨 기본 배경으로 안전하게 돌아간다. */
+function petWorldByKey(key) {
+  for (let i = 0; i < PET_STAGE_BGS.length; i++) if (PET_STAGE_BGS[i].key === key) return PET_STAGE_BGS[i];
+  return null;
+}
+function petDefaultWorld() { return petStageBg(petLevelInfo(PET.xp).lv); }
+function petWorldEffective() {
+  const def = petDefaultWorld();
+  const w = petWorldByKey(PET.visitWorld);
+  if (w && w.minLv <= def.minLv) return w;
+  return def;
+}
+function petWorldLvRange(i) {
+  const w = PET_STAGE_BGS[i], next = PET_STAGE_BGS[i + 1];
+  const max = next ? (next.minLv - 1) : 10;
+  return w.minLv === max ? ('Lv.' + w.minLv) : ('Lv.' + w.minLv + '~' + max);
+}
+function petWorldSet(key) {
+  const w = petWorldByKey(key);
+  if (!w) return false;
+  const def = petDefaultWorld();
+  if (w.minLv > def.minLv) {
+    toast('🔒 ' + w.loc + '은(는) Lv.' + w.minLv + ' 달성 시 열리는 여행지예요!', 'warn');
+    return false;
+  }
+  PET.visitWorld = w.key;
+  lsSet(K.visitWorld, w.key);
+  toast(w.key === def.key ? ('🏠 내 레벨 기본 배경 · ' + w.loc + '(으)로 돌아왔어요!') : ('✈️ ' + w.loc + '(으)로 여행을 떠났어요!'), 'ok');
+  if (typeof petRefreshUI === 'function') petRefreshUI(false);
+  return true;
+}
+
+/* ---------- 꾸미기 카테고리 · 아이템 ---------- */
+const PET_CATS = [
+  { id: 'head', name: '머리 장식', emoji: '🎀' },
+  { id: 'wear', name: '옷(의상)', emoji: '👕' },
+  { id: 'prop', name: '소품·얼굴', emoji: '👓' },
+  { id: 'color', name: '모찌 컬러', emoji: '🎨' },
+  { id: 'bg', name: '배경 소품', emoji: '⛺' }
+];
+const PET_DEFAULT_EQUIP = { head: 'sprout', wear: 'season', prop: 'none', color: 'cream' };
+
+const PET_ITEMS = [
+  /* 머리 장식 */
+  { id: 'sprout', cat: 'head', name: '기본 새싹', emoji: '🌱', free: true, desc: '모찌의 기본 새싹이에요' },
+  { id: 'clip', cat: 'head', name: '반짝 머리핀', emoji: '✨', price: 40, desc: '반짝반짝 별 머리핀' },
+  { id: 'bloom', cat: 'head', name: '꽃봉오리', emoji: '🌸', price: 80, snack: 3, lv: 3, desc: '머리 위에 핀 꽃봉오리' },
+  { id: 'beret', cat: 'head', name: '베리 베레모', emoji: '🧢', price: 100, desc: '톡톡 튀는 베레모' },
+  { id: 'starpin', cat: 'head', name: '별빛 핀', emoji: '⭐', price: 120, snack: 4, lv: 4, desc: '별빛이 반짝이는 핀' },
+  { id: 'bearears', cat: 'head', name: '곰돌이 귀', emoji: '🐻', price: 120, desc: '동글동글 곰돌이 귀' },
+  { id: 'chefhat', cat: 'head', name: '셰프 모자', emoji: '👨‍🍳', price: 140, desc: '뽀송뽀송 셰프 모자' },
+  { id: 'frog', cat: 'head', name: '개구리 모자', emoji: '🐸', price: 160, desc: '깜찍한 개구리 모자' },
+  { id: 'wizhat', cat: 'head', name: '별빛 마법사 모자', emoji: '🧙', price: 180, desc: '반짝이는 별빛 마법사 모자' },
+  { id: 'ribbon', cat: 'head', name: '분홍 리본', emoji: '🎀', stamp: 30, desc: '🎁 비밀 보물상자에서 나오는 한정 리본' },
+  { id: 'catears', cat: 'head', name: '고양이 귀', emoji: '🐱', stamp: 45, desc: '🎁 비밀 보물상자에서 나오는 한정 고양이 귀' },
+  { id: 'bunny', cat: 'head', name: '토끼 귀', emoji: '🐰', stamp: 60, desc: '🎁 비밀 보물상자에서 나오는 한정 토끼 귀' },
+  { id: 'flowercrown', cat: 'head', name: '데이지 화관', emoji: '🌼', stamp: 75, desc: '🎁 비밀 보물상자에서 나오는 한정 데이지 화관' },
+  { id: 'tiara', cat: 'head', name: '반짝 티아라', emoji: '💎', stamp: 90, desc: '🎁 비밀 보물상자에서 나오는 한정 티아라' },
+  { id: 'crown', cat: 'head', name: '황금 왕관', emoji: '👑', stamp: 100, desc: '🎁 비밀 보물상자 한정 황금 왕관 세트' },
+  { id: 'santahat', cat: 'head', name: '산타 모자', emoji: '🎅', stamp: 100, desc: '🎁 비밀 보물상자에서 나오는 한정 산타 모자' },
+  { id: 'partyhat', cat: 'head', name: '생일 파티 모자', emoji: '🎉', stamp: 100, desc: '🎁 비밀 보물상자에서 나오는 한정 생일 파티 모자' },
+  /* 옷(의상) */
+  { id: 'season', cat: 'wear', name: '기본 (계절 복장 유지)', emoji: '🍃', free: true, desc: '계절·시간대에 맞춰 갈아입어요' },
+  { id: 'hoodie', cat: 'wear', name: '후드티', emoji: '👕', price: 90, desc: '포근한 캥거루 후드티' },
+  { id: 'dress', cat: 'wear', name: '꽃무늬 원피스', emoji: '👗', price: 110, desc: '봄날 같은 꽃무늬 원피스' },
+  { id: 'blazer', cat: 'wear', name: '교복 블레이저', emoji: '🎓', price: 130, desc: '단정한 교복 블레이저' },
+  { id: 'stripe', cat: 'wear', name: '스트라이프 티셔츠', emoji: '👕', price: 110, desc: '빨강 줄무늬 스트라이프 티' },
+  { id: 'pajama', cat: 'wear', name: '별빛 파자마', emoji: '🌙', price: 150, desc: '별이 반짝이는 밤하늘 파자마' },
+  { id: 'explorer', cat: 'wear', name: '탐험가 조끼', emoji: '🧭', price: 160, desc: '주머니 가득 탐험가 조끼' },
+  { id: 'princess', cat: 'wear', name: '공주 드레스', emoji: '👸', price: 220, desc: '사뿐사뿐 공주 드레스' },
+  { id: 'check', cat: 'wear', name: '체크 멜빵', emoji: '👖', stamp: 60, desc: '🎁 비밀 보물상자에서 나오는 한정 체크 멜빵' },
+  { id: 'knit', cat: 'wear', name: '포근 니트', emoji: '🧶', stamp: 60, desc: '🎁 비밀 보물상자에서 나오는 한정 포근 니트' },
+  { id: 'wizard', cat: 'wear', name: '마법사 망토', emoji: '🧙', stamp: 75, desc: '🎁 비밀 보물상자에서 나오는 한정 마법사 망토' },
+  { id: 'sport', cat: 'wear', name: '운동복', emoji: '⚽', stamp: 75, desc: '🎁 비밀 보물상자에서 나오는 한정 운동복' },
+  { id: 'raincoat', cat: 'wear', name: '노란 우비', emoji: '☂️', stamp: 90, desc: '🎁 비밀 보물상자에서 나오는 한정 노란 우비' },
+  { id: 'space', cat: 'wear', name: '우주복', emoji: '🚀', stamp: 90, desc: '🎁 비밀 보물상자에서 나오는 한정 우주복' },
+  { id: 'royal', cat: 'wear', name: '황금 왕실 망토', emoji: '👑', stamp: 100, desc: '🎁 비밀 보물상자 한정 황금 왕실 망토' },
+  /* 소품·얼굴 */
+  { id: 'none', cat: 'prop', name: '기본', emoji: '🍃', free: true, desc: '계절·시간대 소품을 그대로 보여요' },
+  { id: 'glasses', cat: 'prop', name: '동그란 안경', emoji: '👓', price: 40, snack: 2, desc: '말랑 동그란 안경' },
+  { id: 'backpack', cat: 'prop', name: '미니 백팩', emoji: '🎒', price: 90, desc: '귀여운 미니 백팩' },
+  { id: 'wand', cat: 'prop', name: '반짝 별 요술봉', emoji: '🪄', price: 110, snack: 5, desc: '별빛이 톡톡 터지는 요술봉' },
+  { id: 'headphones', cat: 'prop', name: '헤드폰', emoji: '🎧', price: 120, desc: '노래 들을 때 딱인 헤드폰' },
+  { id: 'balloon', cat: 'prop', name: '풍선', emoji: '🎈', price: 90, desc: '두둥실 빨간 풍선' },
+  { id: 'icecream', cat: 'prop', name: '아이스크림 콘', emoji: '🍦', price: 100, desc: '달콤한 아이스크림 콘' },
+  { id: 'camera', cat: 'prop', name: '미니 카메라', emoji: '📷', price: 130, desc: '찰칵! 미니 카메라' },
+  { id: 'guitar', cat: 'prop', name: '미니 기타', emoji: '🎸', price: 180, desc: '통통 튀는 미니 기타' },
+  { id: 'fairywings', cat: 'prop', name: '요정 날개', emoji: '🧚', price: 200, desc: '사르르 날아오르는 요정 날개' },
+  { id: 'heart', cat: 'prop', name: '하트 선글라스', emoji: '💗', stamp: 45, desc: '🎁 비밀 보물상자에서 나오는 한정 하트 선글라스' },
+  { id: 'halo', cat: 'prop', name: '천사 후광', emoji: '😇', stamp: 75, desc: '🎁 비밀 보물상자에서 나오는 한정 천사 후광' },
+  { id: 'starface', cat: 'prop', name: '반짝 별 페이스 스티커', emoji: '⭐', stamp: 90, desc: '🎁 비밀 보물상자에서 나오는 한정 별 페이스 스티커' },
+  { id: 'starmask', cat: 'prop', name: '무도회 가면', emoji: '🎭', stamp: 100, desc: '🎁 비밀 보물상자에서 나오는 한정 무도회 가면' },
+  { id: 'mustache', cat: 'prop', name: '멋쟁이 콧수염', emoji: '🥸', stamp: 100, desc: '🎁 비밀 보물상자에서 나오는 한정 멋쟁이 콧수염' },
+  /* 모찌 컬러 */
+  { id: 'cream', cat: 'color', name: '크림 기본', emoji: '🤍', free: true, desc: '말랑 크림빛 기본 모찌' },
+  { id: 'pink', cat: 'color', name: '딸기우유 핑크', emoji: '🍓', price: 50, snack: 2, desc: '달콤한 딸기우유빛' },
+  { id: 'mint', cat: 'color', name: '민트초코', emoji: '🍫', price: 70, snack: 3, desc: '시원한 민트초코빛' },
+  { id: 'lavender', cat: 'color', name: '라벤더', emoji: '💜', price: 90, snack: 4, desc: '은은한 라벤더빛' },
+  { id: 'lemon', cat: 'color', name: '레몬', emoji: '🍋', price: 110, snack: 5, desc: '상큼한 레몬빛' },
+  { id: 'peach', cat: 'color', name: '피치', emoji: '🍑', price: 130, desc: '복숭아처럼 말랑한 피치빛' },
+  { id: 'matcha', cat: 'color', name: '말차 라떼', emoji: '🍵', price: 120, desc: '고소한 말차 라떼빛' },
+  { id: 'blueberry', cat: 'color', name: '블루베리', emoji: '🫐', price: 130, desc: '톡톡 터지는 블루베리빛' },
+  { id: 'cottoncandy', cat: 'color', name: '솜사탕', emoji: '🍬', price: 140, desc: '핑크빛 하늘빛 솜사탕 그라데이션' },
+  { id: 'aurora', cat: 'color', name: '오로라', emoji: '🌈', price: 260, desc: '초록빛 보랏빛 오로라 그라데이션' },
+  { id: 'galaxy', cat: 'color', name: '은하수', emoji: '🌌', stamp: 90, desc: '🎁 비밀 보물상자에서 나오는 한정 은하수빛' },
+  /* 배경 소품 (전용 무대) */
+  { id: 'tent', cat: 'bg', name: '텐트', emoji: '⛺', price: 60, desc: '무대에 세우는 아늑한 텐트' },
+  { id: 'lamp', cat: 'bg', name: '가로등', emoji: '🏮', price: 50, desc: '무대를 밝혀 주는 가로등' },
+  { id: 'bike', cat: 'bg', name: '자전거', emoji: '🚲', price: 80, desc: '산책길에 어울리는 자전거' },
+  { id: 'house', cat: 'bg', name: '작은 집', emoji: '🏠', price: 120, desc: '모찌의 아지트 작은 집' },
+  { id: 'cat', cat: 'bg', name: '반려 고양이', emoji: '🐱', price: 150, desc: '모찌의 단짝 모찌냥' },
+  { id: 'picnic', cat: 'bg', name: '피크닉 매트', emoji: '🧺', price: 100, desc: '깔고 앉으면 피크닉 준비 완료' },
+  { id: 'campfire', cat: 'bg', name: '캠프파이어', emoji: '🔥', price: 120, desc: '타닥타닥 따뜻한 모닥불' },
+  { id: 'snowman', cat: 'bg', name: '눈사람', emoji: '⛄', price: 130, desc: '무대에 세운 포근한 눈사람' },
+  { id: 'rainbow', cat: 'bg', name: '무지개', emoji: '🌈', price: 140, desc: '무대 위에 뜬 알록달록 무지개' },
+  { id: 'sakura', cat: 'bg', name: '벚꽃 나무', emoji: '🌸', price: 160, desc: '흩날리는 분홍 벚꽃 나무' }
 ];
 
-const WORLDS = [
-  { key: 'seoul', emoji: '🇰🇷', name: '서울 야경', sub: '남산', file: 'bg_seoul_night.jpg', lv: 1, lvLabel: 'Lv.1~3' },
-  { key: 'japan', emoji: '🇯🇵', name: '일본 · 도쿄', sub: '도쿄타워', file: 'bg_japan.jpg', lv: 4, lvLabel: 'Lv.4~5' },
-  { key: 'singapore', emoji: '🇸🇬', name: '싱가포르', sub: '마리나 베이', file: 'bg_singapore.jpg', lv: 6, lvLabel: 'Lv.6' },
-  { key: 'maldives', emoji: '🇲🇻', name: '몰디브', sub: '바다 앞', file: 'bg_maldives.jpg', lv: 7, lvLabel: 'Lv.7' },
-  { key: 'france', emoji: '🇫🇷', name: '프랑스 · 파리', sub: '에펠탑', file: 'bg_france.jpg', lv: 8, lvLabel: 'Lv.8' },
-  { key: 'space', emoji: '🪐', name: '우주', sub: '달 표면', file: 'bg_space.jpg', lv: 9, lvLabel: 'Lv.9' },
-  { key: 'galaxy', emoji: '🌌', name: '은하계', sub: '별의 바다', file: 'bg_galaxy.jpg', lv: 10, lvLabel: 'Lv.10' },
+/* ---------- 100칸 도장판: 15칸마다 비밀 보물상자 (15·30·45·60·75·90 + 100 완주) — 총 7개 ---------- */
+const PET_MILESTONES = [
+  { n: 15, coins: 300 },
+  { n: 30, coins: 500, items: ['ribbon'] },
+  { n: 45, coins: 800, items: ['catears', 'heart'] },
+  { n: 60, coins: 1000, items: ['knit', 'check', 'bunny'] },
+  { n: 75, coins: 1200, items: ['flowercrown', 'sport', 'wizard', 'halo'] },
+  { n: 90, coins: 1300, items: ['tiara', 'starface', 'raincoat', 'space', 'galaxy'], medal: 'medal_90', medalEmoji: '🥈', medalName: '90칸 마스터 메달' },
+  { n: 100, coins: 1500, items: ['crown', 'royal', 'santahat', 'partyhat', 'starmask', 'mustache'], medal: 'medal_100', medalEmoji: '🥇', medalName: '100칸 레전드 황금 메달' }
 ];
-const WALK_WORLD = { key: 'gyeongbokgung', emoji: '🏯', name: '경복궁', sub: '산책길', file: 'bg_gyeongbokgung.jpg', lv: 0, lvLabel: '산책' };
+function petMilestones() { return PET_MILESTONES; }
+function petMilestone(n) { n = +n; for (let i = 0; i < PET_MILESTONES.length; i++) if (PET_MILESTONES[i].n === n) return PET_MILESTONES[i]; return null; }
+function petClaimed(n) { return !!PET.milestones[String(n)]; }
+function petClaimable(n) { return PET.stamps >= n && !petClaimed(n); }
+
+/* ---------- 날짜 · 스트릭 ---------- */
+function petDateStr(d) {
+  d = d || new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function petYesterdayStr(now) {
+  const d = new Date((now || Date.now()) - 86400000);
+  return petDateStr(d);
+}
+function petDayDiff(fromStr, toStr) {
+  const a = String(fromStr || '').split('-'), b = String(toStr || '').split('-');
+  if (a.length !== 3 || b.length !== 3) return NaN;
+  const da = new Date(+a[0], +a[1] - 1, +a[2]), db = new Date(+b[0], +b[1] - 1, +b[2]);
+  if (isNaN(da.getTime()) || isNaN(db.getTime())) return NaN;
+  return Math.round((db.getTime() - da.getTime()) / 86400000);
+}
+const STREAK_RECOVER_COST = 300; /* 연승 복구 비용 (코인) */
+function petSaveStreakLost() { PET.lostStreak = PET.lostStreak; PET.lostLast = PET.lostLast; }
+/* 하루(어제)까지는 연승 유지 · 이틀 이상 건너뛰면 연승 끊김 → 잃은 연승 기록을 저장하고 활성 연승을 0으로 리셋 */
+function petStreakCheckBreak(now) {
+  if (!(PET.streak > 0) || !PET.streakLast) return false;
+  const today = petDateStr(now ? new Date(now) : undefined);
+  if (PET.streakLast === today) return false;
+  const gap = petDayDiff(PET.streakLast, today);
+  if (!(gap >= 2)) return false; /* 어제(last = gap 1)는 유지, 미래 날짜도 건드리지 않음 */
+  PET.lostStreak = PET.streak;
+  PET.lostLast = PET.streakLast;
+  PET.streak = 0;
+  petSaveStreakLost();
+  return true;
+}
+function petStreakStatus() {
+  try { petStreakCheckBreak(); } catch (e) { }
+  const today = petDateStr();
+  const done = PET.streakLast === today;
+  const cont = PET.streakLast === petYesterdayStr();
+  const lost = Math.max(0, +PET.lostStreak || 0);
+  const next = done ? PET.streak : (cont ? PET.streak + 1 : 1);
+  let display;
+  if (lost > 0) display = '😢 연승이 끊겼어요 (이전 ' + lost + '일)';
+  else if (done) display = '🔥 ' + Math.max(1, PET.streak) + '일 연속';
+  else display = '🔥 오늘 하면 ' + next + '일째!';
+  return { done: done && lost === 0, streak: PET.streak, best: PET.best, next: next, lost: lost, broken: lost > 0, display: display };
+}
+
+/* ---------- 🐾 500코인 펫 친구 8종 (입양해서 함께 키워요) ---------- */
+const PET_FRIEND_PRICE = 500;
+const PET_FRIENDS = [
+  { id: 'shiba', name: '시바 강아지', emoji: '🐕', price: 500, tint: '#FFF0DC', desc: '포근한 주황빛 시바, 꼬리를 동글게 말고 웃어요' },
+  { id: 'cat', name: '치즈 고양이', emoji: '🐈', price: 500, tint: '#FFF4D6', desc: '줄무늬가 귀여운 치즈 고양이' },
+  { id: 'hamster', name: '햄스터', emoji: '🐹', price: 500, tint: '#FFF6E0', desc: '해바라기씨를 꼭 안고 있는 동글 햄스터' },
+  { id: 'bunny', name: '아기 토끼', emoji: '🐰', price: 500, tint: '#F3F8FF', desc: '분홍 귀가 살랑살랑 아기 토끼' },
+  { id: 'raccoon', name: '라쿤', emoji: '🦝', price: 500, tint: '#EEF2F8', desc: '도둑 마스크와 줄무늬 꼬리를 가진 라쿤' },
+  { id: 'fennec', name: '사막여우', emoji: '🦊', price: 500, tint: '#FFF3E2', desc: '커다란 귀가 매력인 사막여우' },
+  { id: 'penguin', name: '펭귄', emoji: '🐧', price: 500, tint: '#EAF1FF', desc: '목도리를 착용한 아기 펭귄' },
+  { id: 'momonga', name: '하늘다람쥐', emoji: '🐿️', price: 500, tint: '#F6F0FF', desc: '반짝이는 눈과 폭신 꼬리를 가진 하늘다람쥐' }
+];
+function petFriend(id) { for (let i = 0; i < PET_FRIENDS.length; i++) if (PET_FRIENDS[i].id === id) return PET_FRIENDS[i]; return null; }
+function petOwnsFriend(id) { return PET.pets.indexOf(id) >= 0; }
+function petActiveFriend() { return (PET.activePet && petOwnsFriend(PET.activePet)) ? petFriend(PET.activePet) : null; }
+function petJosa(name, withBatchim, withoutBatchim) {
+  const s = String(name || '');
+  if (!s) return withBatchim;
+  const c = s.charCodeAt(s.length - 1);
+  if (c >= 0xAC00 && c <= 0xD7A3) return ((c - 0xAC00) % 28 === 0) ? withoutBatchim : withBatchim;
+  return withBatchim;
+}
+function petItem(id) { for (let i = 0; i < PET_ITEMS.length; i++) if (PET_ITEMS[i].id === id) return PET_ITEMS[i]; return null; }
+function petItemsOf(cat) { return PET_ITEMS.filter(function (it) { return it.cat === cat; }); }
+function petDefEquipOf(cat) { return PET_DEFAULT_EQUIP[cat] || null; }
+function petCatMeta(id) { for (let i = 0; i < PET_CATS.length; i++) if (PET_CATS[i].id === id) return PET_CATS[i]; return { id: id, name: id, emoji: '🎀' }; }
+
+/* ---------- 꾸미기 도우미 (petNextGoal 등에서 사용) ---------- */
+function petIsUnlocked(it) { if (!it) return false; if (it.free) return true; return !!st.unlocked()[it.id]; }
+
+/* =========================================================================
+   1-b) 기존 웹 앱 호환 데이터 (원본 데이터에서 파생 — 이름·ID·목록 그대로)
+   ========================================================================= */
+const LEVELS = PET_LEVELS.map(function (L, i) { return Object.assign({}, L, { house: PET_HOUSES[i].name, he: PET_HOUSES[i].emoji }); });
+const WORLDS = PET_STAGE_BGS.map(function (w, i) {
+  const emoji = w.loc.split(' ')[0];
+  return { key: w.key, emoji: emoji, name: w.loc.replace(/^[^ ]+ /, ''), sub: w.place, file: w.img, lv: w.minLv, lvLabel: petWorldLvRange(i) };
+});
+const WALK_WORLD = { key: 'gyeongbokgung', emoji: '🏯', name: '경복궁', sub: '산책길', file: 'assets/bg/bg_gyeongbokgung.jpg', lv: 0, lvLabel: '산책' };
 const ALL_WORLDS = WORLDS.concat([WALK_WORLD]);
 
-/* 꾸미기 아이템 — 5개 분류: 머리 장식 · 옷 · 소품·얼굴 · 모찌 컬러 · 배경 소품
-   무료 4종 + 코인 구매 25종 + 보물상자 한정 21종 = 50종 (명세서 68종 중 핵심 50종 수록) */
-const ITEMS = [
-  // 머리 장식
-  { id: 'sprout', cat: 'head', name: '기본 새싹', emoji: '🌱', price: 0, free: true, pos: 'head' },
-  { id: 'clip', cat: 'head', name: '반짝 머리핀', emoji: '✨', price: 40, pos: 'head' },
-  { id: 'bud', cat: 'head', name: '꽃봉오리', emoji: '🌷', price: 80, lv: 3, pos: 'head' },
-  { id: 'starpin', cat: 'head', name: '별빛 핀', emoji: '🌟', price: 120, lv: 4, pos: 'head' },
-  { id: 'crown', cat: 'head', name: '황금 왕관', emoji: '👑', chest: 100, pos: 'head' },
-  { id: 'santa', cat: 'head', name: '산타 모자', emoji: '🎅', chest: 100, pos: 'head' },
-  { id: 'bow', cat: 'head', name: '분홍 리본', emoji: '🎀', chest: 30, pos: 'head' },
-  { id: 'catear', cat: 'head', name: '고양이 귀', emoji: '🐱', chest: 45, pos: 'head' },
-  { id: 'rabbitear', cat: 'head', name: '토끼 귀', emoji: '🐰', chest: 60, pos: 'head' },
-  { id: 'daisy', cat: 'head', name: '데이지 화관', emoji: '🌼', chest: 75, pos: 'head' },
-  { id: 'tiara', cat: 'head', name: '반짝 티아라', emoji: '👸', chest: 90, pos: 'head' },
-  { id: 'bparty', cat: 'head', name: '생일 파티 모자', emoji: '🎊', chest: 100, pos: 'head' },
-  // 옷
-  { id: 'season', cat: 'wear', name: '기본 계절 복장', emoji: '🍁', price: 0, free: true },
-  { id: 'hoodie', cat: 'wear', name: '후드티', emoji: '👕', price: 90 },
-  { id: 'dress', cat: 'wear', name: '공주 드레스', emoji: '👗', price: 220 },
-  { id: 'royal', cat: 'wear', name: '황금 왕실 망토', emoji: '👑', chest: 100 },
-  { id: 'knit', cat: 'wear', name: '포근 니트', emoji: '🧶', chest: 60 },
-  { id: 'overall', cat: 'wear', name: '체크 멜빵', emoji: '👖', chest: 60 },
-  { id: 'sport', cat: 'wear', name: '운동복', emoji: '🏃', chest: 75 },
-  { id: 'raincoat', cat: 'wear', name: '노란 우비', emoji: '🧥', chest: 90 },
-  { id: 'spacesuit', cat: 'wear', name: '우주복', emoji: '🚀', chest: 90 },
-  { id: 'wizard', cat: 'wear', name: '마법사 망토', emoji: '🧙', chest: 75 },
-  // 소품·얼굴
-  { id: 'none', cat: 'prop', name: '기본', emoji: '🚫', price: 0, free: true },
-  { id: 'glasses', cat: 'prop', name: '동그란 안경', emoji: '👓', price: 40, pos: 'face' },
-  { id: 'balloon', cat: 'prop', name: '풍선', emoji: '🎈', price: 90, pos: 'side' },
-  { id: 'wings', cat: 'prop', name: '요정 날개', emoji: '🧚', price: 200, pos: 'side' },
-  { id: 'mask', cat: 'prop', name: '무도회 가면', emoji: '🎭', chest: 100, pos: 'face' },
-  { id: 'halo', cat: 'prop', name: '천사 후광', emoji: '😇', chest: 75, pos: 'head' },
-  { id: 'starface', cat: 'prop', name: '반짝 별 페이스 스티커', emoji: '⭐', chest: 90, pos: 'face' },
-  { id: 'mustache', cat: 'prop', name: '멋쟁이 콧수염', emoji: '👨', chest: 100, pos: 'face' },
-  { id: 'heartsunglass', cat: 'prop', name: '하트 선글라스', emoji: '😎', chest: 45, pos: 'face' },
-  // 모찌 컬러
-  { id: 'cream', cat: 'color', name: '크림 기본', emoji: '🥚', price: 0, free: true, hex: '#FFF4E2', hex2: '#EFD9B9' },
-  { id: 'strawberry', cat: 'color', name: '딸기우유 핑크', emoji: '🍓', price: 50, hex: '#FFC9DA', hex2: '#F3A3BC' },
-  { id: 'mint', cat: 'color', name: '민트', emoji: '🌿', price: 50, hex: '#BFEBD7', hex2: '#98D3B8' },
-  { id: 'sky', cat: 'color', name: '하늘', emoji: '☁️', price: 70, hex: '#BFE3FF', hex2: '#93C7F0' },
-  { id: 'lemon', cat: 'color', name: '레몬', emoji: '🍋', price: 70, hex: '#FFF0A8', hex2: '#EDD46C' },
-  { id: 'lavender', cat: 'color', name: '라벤더', emoji: '💜', price: 90, hex: '#D8CCFF', hex2: '#B7A3EE' },
-  { id: 'peach', cat: 'color', name: '복숭아', emoji: '🍑', price: 90, hex: '#FFD3B8', hex2: '#F1A981' },
-  { id: 'aurora', cat: 'color', name: '오로라', emoji: '🌈', price: 260, special: 'aurora' },
-  { id: 'milkyway', cat: 'color', name: '은하수', emoji: '🌠', chest: 90, special: 'galaxymochi' },
-  // 배경 소품
-  { id: 'tent', cat: 'bg', name: '텐트', emoji: '⛺', price: 60 },
-  { id: 'lamp', cat: 'bg', name: '가로등', emoji: '🏮', price: 50 },
-  { id: 'smallhouse', cat: 'bg', name: '작은 집', emoji: '🏠', price: 120 },
-  { id: 'cherry', cat: 'bg', name: '벚꽃 나무', emoji: '🌸', price: 160 },
-  { id: 'fence', cat: 'bg', name: '울타리', emoji: '🪵', price: 50 },
-  { id: 'fountain', cat: 'bg', name: '분수', emoji: '⛲', price: 180 },
-  { id: 'windmill', cat: 'bg', name: '풍차', emoji: '🌾', price: 140 },
-  { id: 'snowman', cat: 'bg', name: '눈사람', emoji: '⛄', price: 80 },
-  { id: 'balloonbush', cat: 'bg', name: '풍선 나무', emoji: '🎈', price: 100 },
-  { id: 'moonlamp', cat: 'bg', name: '달 조명', emoji: '🌙', price: 150 },
-];
+/* 모찌 컬러 스와치(상점 카드용) — 원본 그라데이션 색감 */
+const PET_COLOR_HEX = {
+  cream: 'radial-gradient(circle at 35% 30%,#FFFFFF,#FFFDF9 45%,#E3D7F6 92%,#D0C1EC)',
+  pink: 'radial-gradient(circle at 35% 30%,#FFFFFF,#FFE3EF 70%,#F9A8C9)',
+  mint: 'radial-gradient(circle at 35% 30%,#FFFFFF,#DDF8EC 70%,#9CE2C7)',
+  lavender: 'radial-gradient(circle at 35% 30%,#FFFFFF,#E9E0FF 70%,#B9A4EA)',
+  lemon: 'radial-gradient(circle at 35% 30%,#FFFFFF,#FFF7CF 70%,#F7D97A)',
+  peach: 'radial-gradient(circle at 35% 30%,#FFFFFF,#FFE7D8 70%,#F7B694)',
+  galaxy: 'radial-gradient(circle at 35% 30%,#E6E1FF,#B8A6F2 55%,#6C5BC4)',
+  matcha: 'radial-gradient(circle at 35% 30%,#FFFFFF,#E6F5D2 70%,#A8D47E)',
+  blueberry: 'radial-gradient(circle at 35% 30%,#FFFFFF,#DFE5FF 70%,#8E9EE4)',
+  cottoncandy: 'radial-gradient(circle at 35% 30%,#FFF2FB,#FFD9EE 48%,#C4D4FF)',
+  aurora: 'linear-gradient(135deg,#EFFFF8,#C4F2E0 40%,#C8D8FF 72%,#E0C8FF)'
+};
+const ITEMS = PET_ITEMS.map(function (it) {
+  const o = Object.assign({}, it, { price: it.price || 0, chest: it.stamp || null });
+  if (o.cat === 'color') o.hex = PET_COLOR_HEX[o.id] || 'linear-gradient(135deg,#FFD3EA,#CDE7FF,#D6FFE9)';
+  return o;
+});
 const ITEM_MAP = {};
-ITEMS.forEach((it) => { ITEM_MAP[it.id] = it; });
+ITEMS.forEach(function (it) { ITEM_MAP[it.id] = it; });
 const CAT_LABEL = { head: '머리 장식', wear: '옷', prop: '소품·얼굴', color: '모찌 컬러', bg: '배경 소품' };
-const CAT_EMOJI = { head: '👒', wear: '👗', prop: '🎭', color: '🎨', bg: '⛺' };
+const CAT_EMOJI = { head: '🎀', wear: '👕', prop: '👓', color: '🎨', bg: '⛺' };
 
-/* 비밀 보물상자 7개 — 15·30·45·60·75·90·100칸 */
-const CHESTS = [
-  { n: 15, coins: 300, items: [], medal: null },
-  { n: 30, coins: 500, items: ['bow'], medal: null },
-  { n: 45, coins: 800, items: ['catear', 'heartsunglass'], medal: null },
-  { n: 60, coins: 1000, items: ['knit', 'overall', 'rabbitear'], medal: null },
-  { n: 75, coins: 1200, items: ['daisy', 'sport', 'wizard', 'halo'], medal: null },
-  { n: 90, coins: 1300, items: ['tiara', 'starface', 'raincoat', 'spacesuit', 'milkyway'], medal: 'medal_90' },
-  { n: 100, coins: 1500, items: ['crown', 'royal', 'santa', 'bparty', 'mask', 'mustache'], medal: 'medal_100' },
-];
+/* 비밀 보물상자 7개 — PET_MILESTONES 원문 그대로 */
+const CHESTS = PET_MILESTONES.map(function (m) { return { n: m.n, coins: m.coins, items: (m.items || []).slice(), medal: m.medal || null }; });
 const MEDAL_LABEL = { medal_90: '🥈 90칸 마스터 메달', medal_100: '🥇 100칸 레전드 황금 메달' };
 
-const PETS = [
-  { id: 'shiba', name: '시바 강아지', emoji: '🐕' },
-  { id: 'cat', name: '치즈 고양이', emoji: '🐱' },
-  { id: 'hamster', name: '햄스터', emoji: '🐹' },
-  { id: 'rabbit', name: '아기 토끼', emoji: '🐰' },
-  { id: 'raccoon', name: '라쿤', emoji: '🦝' },
-  { id: 'fennec', name: '사막여우', emoji: '🦊' },
-  { id: 'penguin', name: '펭귄', emoji: '🐧' },
-  { id: 'squirrel', name: '하늘다람쥐', emoji: '🐿️' },
-];
-const PET_PRICE = 500;
+const PETS = PET_FRIENDS;
+const PET_PRICE = PET_FRIEND_PRICE;
+
+/* ---------- 예전 저장값(localStorage) 안전 마이그레이션 ---------- */
+const LEGACY_ITEM_MAP = {
+  bud: 'bloom', bow: 'ribbon', catear: 'catears', rabbitear: 'bunny', daisy: 'flowercrown',
+  santa: 'santahat', bparty: 'partyhat', overall: 'check', spacesuit: 'space',
+  heartsunglass: 'heart', wings: 'fairywings', mask: 'starmask',
+  strawberry: 'pink', sky: 'blueberry', milkyway: 'galaxy',
+  smallhouse: 'house', cherry: 'sakura', moonlamp: 'lamp'
+};
+const LEGACY_PET_MAP = { rabbit: 'bunny', squirrel: 'momonga' };
+function migrateLegacy() {
+  try {
+    const un = lsGet(K.unlocked, null);
+    if (un && typeof un === 'object') {
+      const out = {};
+      Object.keys(un).forEach(function (k) { if (!un[k]) return; const nk = LEGACY_ITEM_MAP[k] || k; if (ITEM_MAP[nk]) out[nk] = true; });
+      lsSet(K.unlocked, out);
+    }
+    const eq = lsGet(K.equip, null);
+    if (eq && typeof eq === 'object') {
+      const fix = function (v, cat, def) { const id = LEGACY_ITEM_MAP[v] || v; const it = ITEM_MAP[id]; return (it && it.cat === cat) ? id : def; };
+      const out = { head: fix(eq.head, 'head', 'sprout'), wear: fix(eq.wear, 'wear', 'season'), prop: fix(eq.prop, 'prop', 'none'), color: fix(eq.color, 'color', 'cream'), bg: [] };
+      (Array.isArray(eq.bg) ? eq.bg : []).forEach(function (b) { const id = LEGACY_ITEM_MAP[b] || b; const it = ITEM_MAP[id]; if (it && it.cat === 'bg' && out.bg.indexOf(id) < 0) out.bg.push(id); });
+      out.bg = out.bg.slice(0, 3);
+      lsSet(K.equip, out);
+    }
+    const pets = lsGet(K.pets, null);
+    if (Array.isArray(pets)) {
+      const out = [];
+      pets.forEach(function (p) { const id = LEGACY_PET_MAP[p] || p; if (petFriend(id) && out.indexOf(id) < 0) out.push(id); });
+      lsSet(K.pets, out);
+    }
+    const act = lsGet(K.activePet, null);
+    if (act) { const id = LEGACY_PET_MAP[act] || act; lsSet(K.activePet, petFriend(id) ? id : null); }
+    const vw = lsGet(K.visitWorld, '');
+    if (vw && !petWorldByKey(vw)) lsSet(K.visitWorld, '');
+  } catch (e) { /* 저장값이 없거나 깨져도 기본값으로 안전하게 시작 */ }
+}
+
+/* ---------- 원본처럼 숫자 천 단위 쉼표 ---------- */
+function nfmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
 const AVATARS = [
   { n: 1, name: '기본 모찌', emoji: '🥚' },
@@ -394,14 +638,14 @@ const st = {
 };
 
 function levelInfo(xp) {
-  let idx = 0;
-  for (let i = 0; i < LEVELS.length; i++) if (xp >= LEVELS[i].xp) idx = i;
-  const L = LEVELS[idx]; const nx = LEVELS[idx + 1] || null;
+  const info = petLevelInfo(xp);
+  const h = petHouseInfo(info.lv);
+  const nx = info.nextLv ? petHouseInfo(info.nextLv) : null;
   return {
-    lv: L.lv, name: L.name, house: L.house, houseEmoji: L.he, cur: L.xp,
-    next: nx ? nx.xp : null, need: nx ? Math.max(0, nx.xp - xp) : 0,
-    pct: nx ? clamp(Math.round(((xp - L.xp) / (nx.xp - L.xp)) * 100), 0, 100) : 100,
-    nextHouse: nx ? nx.house : null, nextHouseEmoji: nx ? nx.he : null, nextName: nx ? nx.name : null,
+    lv: info.lv, name: info.name, emoji: info.emoji, desc: info.desc,
+    house: h.name, houseEmoji: h.emoji, cur: info.min,
+    next: info.next, need: info.toNext, pct: info.pct,
+    nextHouse: nx ? nx.name : null, nextHouseEmoji: nx ? nx.emoji : null, nextName: info.nextName,
   };
 }
 
@@ -451,6 +695,7 @@ function playVoice(name) {
  * ------------------------------------------------------------------ */
 let toastTimer = null;
 function toast(msg, ms) {
+  if (typeof ms !== 'number') ms = 2300;
   const t = $('#toast'); if (!t) return;
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer);
@@ -533,18 +778,11 @@ function applyReward(type) {
   return { xp: r.xp || 0, snack: r.snack || 0, coin: r.coin || 0, stamp: r.stamp || 0, leveled: xr.leveled, newLv: xr.newLv, newName: xr.newName };
 }
 
-function syncStreak() {
-  const streak = num(K.streak, 0); const last = lsGet(K.streakLast, '');
-  if (streak > 0 && last && daysBetween(last, ymd()) >= 2 && num(K.streakLost, 0) === 0) {
-    lsSet(K.streakLost, streak); lsSet(K.streakLostLast, ymd()); lsSet(K.streak, 0);
-  }
-}
 function streakDisplay() {
-  syncStreak();
-  const streak = num(K.streak, 0); const last = lsGet(K.streakLast, ''); const lost = num(K.streakLost, 0);
-  if (lost > 0) return { text: '💔 연승 끊김', raw: 'lost' };
-  if (streak > 0 && last === ymd()) return { text: '🔥 ' + streak + '일 연속', raw: 'on' };
-  if (streak > 0 && last && daysBetween(last, ymd()) === 1) return { text: '🔥 오늘 하면 ' + (streak + 1) + '일째', raw: 'today' };
+  const s = petStreakStatus();
+  if (s.broken) return { text: '💔 연승 끊김', raw: 'lost' };
+  if (s.done) return { text: '🔥 ' + Math.max(1, s.streak) + '일 연속', raw: 'on' };
+  if (s.streak > 0) return { text: '🔥 오늘 하면 ' + s.next + '일째', raw: 'today' };
   return { text: '🔥 오늘 시작해 볼까요?', raw: 'none' };
 }
 function recordActivityDay() {
@@ -605,57 +843,1486 @@ function firstCareBonus(t) {
 }
 
 /* ------------------------------------------------------------------ *
- * 7. 세계 배경
+ * 7. 유은이 원본 모찌월드 렌더링 (「테스트 용 🌀💓 2」 02_svg.js · 10_pet_ui.js 원문)
  * ------------------------------------------------------------------ */
-function defaultWorldKey(xp) {
-  const lv = levelInfo(xp == null ? st.xp() : xp).lv;
-  if (lv >= 10) return 'galaxy';
-  if (lv >= 9) return 'space';
-  if (lv >= 8) return 'france';
-  if (lv >= 7) return 'maldives';
-  if (lv >= 6) return 'singapore';
-  if (lv >= 4) return 'japan';
-  return 'seoul';
+/* ---- PET 상태 어댑터: 저장은 기존 mozzi_pet_* 키(st.*)를 그대로 쓴다 ---- */
+const PET = {
+  get xp() { return st.xp(); }, set xp(v) { st.setXp(v); },
+  get coins() { return st.coins(); }, set coins(v) { st.setCoins(v); },
+  get snacks() { return st.snacks(); }, set snacks(v) { st.setSnacks(v); },
+  get stamps() { return st.stamps(); }, set stamps(v) { st.setStamps(v); },
+  get milestones() { return lsGet(K.milestones, {}); }, set milestones(v) { lsSet(K.milestones, v || {}); },
+  get unlocked() { return st.unlocked(); }, set unlocked(v) { lsSet(K.unlocked, v || {}); },
+  get equip() { return st.equip(); }, set equip(v) { lsSet(K.equip, v); },
+  get checkin() { return lsGet(K.checkin, ''); }, set checkin(v) { lsSet(K.checkin, v || ''); },
+  get streak() { return num(K.streak, 0); }, set streak(v) { lsSet(K.streak, Math.max(0, Math.round(+v || 0))); },
+  get streakLast() { return lsGet(K.streakLast, ''); }, set streakLast(v) { lsSet(K.streakLast, v || ''); },
+  get best() { return num(K.bestStreak, 0); }, set best(v) { lsSet(K.bestStreak, Math.max(0, Math.round(+v || 0))); },
+  get lostStreak() { return num(K.streakLost, 0); }, set lostStreak(v) { lsSet(K.streakLost, Math.max(0, Math.round(+v || 0))); },
+  get lostLast() { return lsGet(K.streakLostLast, ''); }, set lostLast(v) { lsSet(K.streakLostLast, v || ''); },
+  get medals() { return lsGet(K.medals, []); }, set medals(v) { lsSet(K.medals, v || []); },
+  get pets() { return lsGet(K.pets, []); }, set pets(v) { lsSet(K.pets, Array.isArray(v) ? v : []); },
+  get activePet() { return lsGet(K.activePet, null); }, set activePet(v) { lsSet(K.activePet, v || null); },
+  get visitWorld() { return lsGet(K.visitWorld, ''); }, set visitWorld(v) { lsSet(K.visitWorld, v || ''); },
+  reaction: null
+};
+
+/* ---- 날씨 · 계절 · 시간대 (원본 wx* 대체 — 기기 시계 기준, window.__wxOverride로 테스트 가능) ---- */
+const WX_SEASON_KO = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
+const WX_PERIOD_KO = { morning: '아침', noon: '오후', night: '밤' };
+const WX_WEATHER_KO = { Clear: '맑음', Cloudy: '구름', Rain: '비', Snow: '눈' };
+const WX = { season: 'winter', period: 'noon', weather: 'Clear' };
+function wxCompute() {
+  const d = new Date(); const h = d.getHours(); const m = d.getMonth() + 1;
+  let period = h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'noon' : 'night';
+  let season = m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+  let weather = 'Clear';
+  const o = (typeof window !== 'undefined' && window.__wxOverride) || null;
+  if (o) { if (o.period) period = o.period; if (o.season) season = o.season; if (o.weather) weather = o.weather; }
+  WX.period = period; WX.season = season; WX.weather = weather;
+  return WX;
 }
-function currentWorld() {
-  const key = lsGet(K.visitWorld, '');
-  return ALL_WORLDS.find((w) => w.key === key) || ALL_WORLDS.find((w) => w.key === defaultWorldKey()) || WORLDS[0];
+function wxOutfit() { wxCompute(); return { season: WX.season, period: WX.period }; }
+function wxIconSVG(weather, night) {
+  const o = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" style="display:inline-block;vertical-align:-2px">';
+  if (weather === 'Rain') return o + '<path d="M7 14a4.2 4.2 0 0 1 .6-8.3A5.4 5.4 0 0 1 18 8a3.4 3.4 0 0 1-.4 6.8H7Z" fill="#DCE7F8" stroke="#9FB6D8" stroke-width="1.5"/><path d="M8.4 17l-1 3M12.4 17l-1 3M16.4 17l-1 3" stroke="#5B9BEF" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  if (weather === 'Snow') return o + '<path d="M7 14a4.2 4.2 0 0 1 .6-8.3A5.4 5.4 0 0 1 18 8a3.4 3.4 0 0 1-.4 6.8H7Z" fill="#EEF3FC" stroke="#B5C4DE" stroke-width="1.5"/><circle cx="8.6" cy="18.4" r="1.3" fill="#8FC3F5"/><circle cx="13" cy="19.6" r="1.3" fill="#8FC3F5"/><circle cx="16.8" cy="17.8" r="1.3" fill="#8FC3F5"/></svg>';
+  if (weather === 'Cloudy') return o + '<path d="M7 15.4a4.4 4.4 0 0 1 .5-8.6A5.6 5.6 0 0 1 18.4 8.6a3.5 3.5 0 0 1-.5 6.8H7Z" fill="#E8EEF9" stroke="#B4C3DC" stroke-width="1.5"/></svg>';
+  if (night) return o + '<path d="M20 14.6A8.6 8.6 0 0 1 9.4 4 8.6 8.6 0 1 0 20 14.6Z" fill="#FFE58A" stroke="#E0B84A" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  return o + '<circle cx="12" cy="12" r="4.4" fill="#FFD65C" stroke="#E0A82E" stroke-width="1.4"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12h2.4M19 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7" stroke="#E0A82E" stroke-width="1.7" stroke-linecap="round"/></svg>';
 }
-function worldByKey(key) { return ALL_WORLDS.find((w) => w.key === key) || null; }
-function chooseWorld(key) {
-  const w = worldByKey(key); if (!w) return;
-  lsSet(K.visitWorld, key);
-  toast(w.emoji + ' ' + w.name + ' 배경으로 바꿨어요!');
-  render();
+function wxFxHTML(weather) { return ''; }
+
+/* ---- 다마고치 무대 오버레이 (원본 tama* 대체 — 우리 mw_tama 상태를 그대로 사용) ---- */
+function tamaIsSleeping() { try { return !!tamaNow().sleeping; } catch (e) { return false; } }
+function tamaPoopHTML() {
+  const t = tamaNow(); if (t.sleeping) return '';
+  const n = t.clean <= 40 ? 2 : t.clean <= 65 ? 1 : 0;
+  if (!n) return '';
+  let s = '<div class="tama-poop-wrap">';
+  for (let i = 1; i <= n; i++) s += '<button type="button" class="tama-poop p' + i + '" data-act="poop" aria-label="응가·먼지 치우기"><span class="tp-ring"></span><span class="tp-emo">💩</span></button>';
+  return s + '</div>';
 }
-function envBadges() {
-  const h = new Date().getHours();
-  const t = h >= 5 && h < 12 ? '🌅 아침' : h >= 12 && h < 18 ? '☀️ 오후' : '🌙 밤';
-  const m = new Date().getMonth() + 1;
-  const s = m >= 3 && m <= 5 ? '🌸 봄' : m >= 6 && m <= 8 ? '🌊 여름' : m >= 9 && m <= 11 ? '🍁 가을' : '❄️ 겨울';
-  return t + ' · ' + s + ' · ☀️ 맑음';
+function tamaPanelHTML() {
+  const t = tamaNow();
+  const g = [['hunger', '🍚', '배고픔', t.hunger], ['happy', '💖', '기분', t.happy], ['clean', '🧼', '청결', t.clean], ['energy', '💤', '체력', t.energy]];
+  const low = g.filter(function (x) { return x[3] <= 30; });
+  let moodCls = 'good', moodEmo = '💖', moodTx = '기분 최고야! 신나!', moodSub = '모찌를 쓰다듬어 보세요';
+  if (t.sleeping) { moodCls = 'sleep'; moodEmo = '😴'; moodTx = '꿈나라 여행 중'; moodSub = '자는 동안 체력이 회복돼요'; }
+  else if (low.length) {
+    moodCls = 'need'; moodEmo = '🥺';
+    const k = low[0][0];
+    moodTx = low[0][2] + '이(가) 부족해요!';
+    moodSub = k === 'hunger' ? '밥을 주세요' : k === 'clean' ? '씻겨 주세요' : k === 'energy' ? '재워 주세요' : '놀아 주세요';
+  } else if (t.happy < 55) { moodCls = ''; moodEmo = '😊'; moodTx = '기분 좋아요'; moodSub = '모찌를 쓰다듬어 보세요'; }
+  const gauges = g.map(function (x) {
+    return '<div class="tama-g' + (x[3] <= 30 ? ' low' : '') + '" data-g="' + x[0] + '">' +
+      '<div class="tg-head"><span class="tg-lb">' + x[1] + ' ' + x[2] + '</span><span class="tg-val">' + x[3] + '</span></div>' +
+      '<div class="tg-bar"><i style="width:' + x[3] + '%"></i></div></div>';
+  }).join('');
+  return '<div class="tama-panel">' +
+    '<div class="tama-mood ' + moodCls + '"><span class="tm-emo">' + moodEmo + '</span><span class="tm-tx"><b>' + moodTx + '</b></span><span class="tm-sub">' + moodSub + '</span></div>' +
+    '<div class="tama-gauges">' + gauges + '</div>' +
+    '<div class="tama-acts">' +
+      '<button type="button" class="tama-btn b-feed" data-act="feed"><span class="tb-emo">🍚</span><span class="tb-lb">밥 주기</span></button>' +
+      '<button type="button" class="tama-btn b-play" data-act="play"><span class="tb-emo">🎾</span><span class="tb-lb">놀아 주기</span></button>' +
+      '<button type="button" class="tama-btn b-wash" data-act="wash"><span class="tb-emo">🫧</span><span class="tb-lb">씻겨 주기</span></button>' +
+      '<button type="button" class="tama-btn b-sleep' + (t.sleeping ? ' on-sleep' : '') + '" data-act="sleep"><span class="tb-emo">' + (t.sleeping ? '☀️' : '🌙') + '</span><span class="tb-lb">' + (t.sleeping ? '깨우기' : '재우기') + '</span></button>' +
+    '</div>' +
+  '</div>';
 }
 
-/* ------------------------------------------------------------------ *
- * 8. 모찌 캐릭터 렌더
- * ------------------------------------------------------------------ */
+function petEquipForSVG() { return { head: PET.equip.head, wear: PET.equip.wear, prop: PET.equip.prop, color: PET.equip.color }; }
+function petEquipKey() { return [PET.equip.head, PET.equip.wear, PET.equip.prop, PET.equip.color].join(','); }
+
+/* ---- 세계 배경 호환 헬퍼 (원본 petWorld* 사용) ---- */
+function currentWorld() { return petWorldEffective(); }
+function worldByKey(key) { return petWorldByKey(key); }
+function chooseWorld(key) { return petWorldSet(key); }
+
+/* ---- 원본 openModal → 우리 openSheet 로 연결 ---- */
+function openModal(html, opt) {
+  let inner = String(html || ''); let title = '';
+  const m = inner.match(/<div class="modal-title">([\s\S]*?)<\/div>/);
+  if (m) { title = m[1]; inner = inner.replace(m[0], ''); }
+  openSheet({ kicker: '', title: title || '안내', body: '<div class="mw-orig">' + inner + '</div>' });
+  if (opt && typeof opt.after === 'function') requestAnimationFrame(function () { try { opt.after(document.getElementById('sheetRoot')); } catch (e) { /* noop */ } });
+}
+function petRefreshUI() { render(); }
+function openHouseTiers() { petShowHouseTiers(); }
+function openTravelPicker() { petShowTravelPicker(); }
+
+/* ================= 원본 코드 시작 (02_svg.js 1~665행) ================= */
+/* =========================================================
+   SVG characters: Mozzi (sprout mozzi) + detailed pastel globe + filter characters
+   ========================================================= */
+let SVG_UID = 0;
+function nextUid(p) { SVG_UID += 1; return (p || 'u') + SVG_UID; }
+
+/* Standalone sprout Mozzi — viewBox 0 0 100 112
+   3D 입체 쉐이딩: radial-gradient 몸통 + 하이라이트 광택 + 부드러운 그림자 + 입체 새싹잎 */
+function mozziSVG(opt) {
+  opt = opt || {};
+  const bodyCls = (opt.bodyCls || '') + ' mz-body';
+  const armCls = (opt.armCls || '') + ' mz-arm';
+  const sproutCls = (opt.sproutCls || '') + ' mz-sprout';
+  const eyeCls = (opt.eyeCls || '') + ' mz-eye';
+  const outfit = opt.outfit || null;
+  const season = outfit ? (outfit.season || '') : '';
+  const period = outfit ? (outfit.period || '') : '';
+  /* 꾸미기(모찌 꾸미기) 착용 상태: 머리·옷·소품·컬러. 없으면 기존 모찌 그대로 */
+  const pet = opt.pet || null;
+  const pal = mzPetPal(pet && pet.color);
+  const petHead = pet && pet.head ? pet.head : '';
+  const petWear = pet && pet.wear ? pet.wear : '';
+  const petProp = pet && pet.prop ? pet.prop : '';
+  const customWear = !!(petWear && petWear !== 'season');
+  const customHead = !!(petHead && petHead !== 'sprout');
+  const faceProp = (petProp === 'glasses' || petProp === 'heartglasses');
+  const outfitBody = outfit ? (((customWear ? '' : mzSeasonLayer(season)) + (period === 'night' && !customWear ? mzEveningLayer() : ''))) : '';
+  const outfitTop = outfit ? (((period === 'morning' && !faceProp ? mzSunglassLayer() : '') + (period === 'noon' && !customHead ? mzHatLayer() : ''))) : '';
+  const backLayer = pet ? mzPetPropBackLayer(petProp) : '';
+  const wearLayer = customWear ? mzPetWearLayer(petWear) : '';
+  const headLayer = pet ? mzPetHeadLayer(petHead) : '';
+  const propLayer = pet ? mzPetPropLayer(petProp) : '';
+  return '<svg viewBox="0 0 100 112" class="mz3d ' + (opt.cls || '') + '" aria-hidden="true">' +
+    /* soft ground shadow */
+    '<ellipse cx="50" cy="103.5" rx="31" ry="6.5" fill="url(#gGroundShadow)"/>' +
+    '<g class="' + bodyCls + '">' +
+      /* 3D sprout: glossy leaves with vein + shading */
+      '<g class="' + sproutCls + '">' +
+        '<path d="M50 31 C50 25 50 19 50.6 14" stroke="#4E9944" stroke-width="4.2" fill="none" stroke-linecap="round"/>' +
+        '<path d="M48.6 30 C48.6 25 48.6 20 49.2 15" stroke="#9BE076" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".85"/>' +
+        '<path d="M50.6 14.5 C45 4.5 34 4.2 29.5 9.8 C35 17.2 44.5 19.6 50.6 14.5 Z" fill="url(#gLeafL)" stroke="#4C8F44" stroke-width="2" stroke-linejoin="round"/>' +
+        '<path d="M50.6 14.5 C56.2 4.5 67.2 4.2 71.7 9.8 C66.2 17.2 56.7 19.6 50.6 14.5 Z" fill="url(#gLeafR)" stroke="#4C8F44" stroke-width="2" stroke-linejoin="round"/>' +
+        '<path d="M47.5 13.2 C42.5 10.8 38 10 34.5 10.6" stroke="#4C8F44" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".55"/>' +
+        '<path d="M53.6 13.2 C58.6 10.8 63.1 10 66.6 10.6" stroke="#4C8F44" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".55"/>' +
+        '<ellipse cx="37" cy="9.4" rx="5" ry="2" fill="#FFFFFF" opacity=".55" transform="rotate(-18 37 9.4)"/>' +
+        '<ellipse cx="63.5" cy="9.4" rx="5" ry="2" fill="#FFFFFF" opacity=".5" transform="rotate(18 63.5 9.4)"/>' +
+      '</g>' +
+      /* 미니 백팩(몸 뒤쪽) */
+      backLayer +
+      /* chubby little feet */
+      '<ellipse class="mz-leg-l" cx="39.5" cy="91.5" rx="10" ry="6.6" fill="' + pal.lim + '" stroke="' + pal.limStroke + '" stroke-width="2.2"/>' +
+      '<ellipse class="mz-leg-r" cx="60.5" cy="91.5" rx="10" ry="6.6" fill="' + pal.lim + '" stroke="' + pal.limStroke + '" stroke-width="2.2"/>' +
+      /* round little arms behind body */
+      '<g class="' + armCls + '"><ellipse cx="82.5" cy="63" rx="6.8" ry="9.6" fill="' + pal.lim + '" stroke="' + pal.limStroke + '" stroke-width="2.1" transform="rotate(18 82.5 63)"/><ellipse cx="84" cy="58.5" rx="2.6" ry="3.4" fill="#fff" opacity=".75" transform="rotate(18 84 58.5)"/></g>' +
+      '<ellipse cx="17.5" cy="63" rx="6.8" ry="9.6" fill="' + pal.lim + '" stroke="' + pal.limStroke + '" stroke-width="2.1" transform="rotate(-18 17.5 63)"/>' +
+      /* 3D mochi body: top-left gloss, bottom-right lavender shade, pink blush */
+      '<ellipse cx="50" cy="58" rx="35" ry="32" fill="' + pal.skin + '"/>' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<ellipse cx="76" cy="90" rx="34" ry="26" fill="' + pal.shade + '" opacity=".26"/>' +
+        '<ellipse cx="26" cy="86" rx="20" ry="12" fill="' + pal.shade2 + '" opacity=".16"/>' +
+        '<ellipse cx="33" cy="35" rx="17" ry="9" fill="#FFFFFF" opacity=".7" transform="rotate(-22 33 35)"/>' +
+        '<ellipse cx="47" cy="36.5" rx="4.5" ry="2.2" fill="#FFFFFF" opacity=".65" transform="rotate(-10 47 36.5)"/>' +
+        '<ellipse cx="29.5" cy="67" rx="8.4" ry="5" fill="url(#gBlush)"/>' +
+        '<ellipse cx="70.5" cy="67" rx="8.4" ry="5" fill="url(#gBlush)"/>' +
+      '</g>' +
+      '<ellipse cx="50" cy="58" rx="35" ry="32" fill="none" stroke="' + pal.stroke + '" stroke-width="2.3"/>' +
+      /* 계절 의상 + 저녁 겉옷 레이어 (또는 꾸미기 옷) */
+      outfitBody +
+      wearLayer +
+      /* 머리 장식 레이어 */
+      headLayer +
+      /* face: clear glossy eyes + warm smile */
+      '<g class="' + eyeCls + '">' +
+        '<ellipse cx="38" cy="56.5" rx="4.2" ry="4.6" fill="#4A3A3D"/>' +
+        '<ellipse cx="62" cy="56.5" rx="4.2" ry="4.6" fill="#4A3A3D"/>' +
+        '<circle cx="39.6" cy="54.6" r="1.5" fill="#fff"/>' +
+        '<circle cx="63.6" cy="54.6" r="1.5" fill="#fff"/>' +
+        '<circle cx="36.8" cy="58.4" r=".75" fill="#fff" opacity=".75"/>' +
+        '<circle cx="60.8" cy="58.4" r=".75" fill="#fff" opacity=".75"/>' +
+      '</g>' +
+      '<path class="mz-mouth" d="M45 65 Q50 70.4 55 65" stroke="#4A3A3D" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+      /* 아침 선글라스 · 오후 모자 레이어 + 꾸미기 소품 */
+      outfitTop +
+      propLayer +
+    '</g>' +
+  '</svg>';
+}
+
+/* =========================================================
+   꾸미기(모찌 꾸미기) 레이어: 컬러 팔레트 · 머리 장식 · 옷 · 소품
+   ========================================================= */
+function mzPetPal(color) {
+  switch (color) {
+    case 'pink': return { skin: 'url(#gPetSkinPink)', lim: 'url(#gPetLimPink)', limStroke: '#F2A2C4', stroke: '#F09EBF', shade: '#E2709C', shade2: '#F3A8C4' };
+    case 'mint': return { skin: 'url(#gPetSkinMint)', lim: 'url(#gPetLimMint)', limStroke: '#8AD8BE', stroke: '#7FD3B4', shade: '#3FA98B', shade2: '#84D6BA' };
+    case 'lavender': return { skin: 'url(#gPetSkinLav)', lim: 'url(#gPetLimLav)', limStroke: '#AE9CE2', stroke: '#A793DD', shade: '#7B63C4', shade2: '#A28DDC' };
+    case 'lemon': return { skin: 'url(#gPetSkinLemon)', lim: 'url(#gPetLimLemon)', limStroke: '#EDD27F', stroke: '#E5C566', shade: '#D6A93A', shade2: '#EFCF7E' };
+    case 'peach': return { skin: 'url(#gPetSkinPeach)', lim: 'url(#gPetLimPeach)', limStroke: '#F3B598', stroke: '#F0A987', shade: '#E2805B', shade2: '#F4B598' };
+    case 'galaxy': return { skin: 'url(#gPetSkinGalaxy)', lim: 'url(#gPetLimGalaxy)', limStroke: '#9C8CE2', stroke: '#8C7BD9', shade: '#4E3E9E', shade2: '#8E7CE0' };
+    case 'matcha': return { skin: 'url(#gPetSkinMatcha)', lim: 'url(#gPetLimMatcha)', limStroke: '#BEDC9A', stroke: '#B4D68E', shade: '#8CBC62', shade2: '#CBE4A8' };
+    case 'blueberry': return { skin: 'url(#gPetSkinBlueberry)', lim: 'url(#gPetLimBlueberry)', limStroke: '#9FAEE8', stroke: '#94A4E0', shade: '#6C7CC8', shade2: '#AAB8F0' };
+    case 'cottoncandy': return { skin: 'url(#gPetSkinCotton)', lim: 'url(#gPetLimCotton)', limStroke: '#E2BCE0', stroke: '#DAB4DC', shade: '#C08CD4', shade2: '#EFC8EE' };
+    case 'aurora': return { skin: 'url(#gPetSkinAurora)', lim: 'url(#gPetLimAurora)', limStroke: '#A8E0D8', stroke: '#9CD8D0', shade: '#7CB8C8', shade2: '#B8E8E0' };
+    default: return { skin: 'url(#gMozziSkin)', lim: 'url(#gMozziLim)', limStroke: '#BCAADB', stroke: '#B9A7DA', shade: '#9B86D6', shade2: '#B7A4E6' };
+  }
+}
+function petStarPath(cx, cy, R, ratio) {
+  const r = R * (ratio || 0.46); let d = '';
+  for (let i = 0; i < 10; i++) {
+    const a = (-90 + i * 36) * Math.PI / 180; const rr = (i % 2 === 0) ? R : r;
+    d += (i === 0 ? 'M' : 'L') + (cx + Math.cos(a) * rr).toFixed(2) + ' ' + (cy + Math.sin(a) * rr).toFixed(2) + ' ';
+  }
+  return d + 'Z';
+}
+function mzPetStar(cx, cy, R, fill, stroke, sw) {
+  return '<path d="' + petStarPath(cx, cy, R, .47) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (sw || 1.3) + '" stroke-linejoin="round"/>';
+}
+function mzPetHeadLayer(head) {
+  if (!head || head === 'sprout') return '';
+  if (head === 'ribbon') {
+    return '<g class="mz-pet-head mz-pet-ribbon">' +
+      '<path d="M48.5 27.5 C42 21 34 21.5 34.5 27.5 C35 33.5 42.5 32.5 48.5 28.5 Z" fill="#FF9BC0" stroke="#E4689B" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M51.5 27.5 C58 21 66 21.5 65.5 27.5 C65 33.5 57.5 32.5 51.5 28.5 Z" fill="#FF9BC0" stroke="#E4689B" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M39 25.5 Q42 25 44 26.5 M61 25.5 Q58 25 56 26.5" stroke="#FFD3E4" stroke-width="1.3" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="28" r="3.6" fill="#FF6FA5" stroke="#D94F88" stroke-width="1.4"/>' +
+      '<circle cx="49" cy="27" r="1.1" fill="#fff" opacity=".85"/>' +
+    '</g>';
+  }
+  if (head === 'bloom') {
+    return '<g class="mz-pet-head mz-pet-bloom">' +
+      '<path d="M50 2 C43 7 42 16 50 22 C58 16 57 7 50 2 Z" fill="#FF9CC4" stroke="#E4689B" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M49 22 C40 20 36 13 39 7 C45 9 49 14 50 21 Z" fill="#FFB7D4" stroke="#E4689B" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '<path d="M51 22 C60 20 64 13 61 7 C55 9 51 14 50 21 Z" fill="#FFB7D4" stroke="#E4689B" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '<path d="M42.5 21.5 Q50 26.5 57.5 21.5 Q50 31.5 42.5 21.5 Z" fill="#8CD07A" stroke="#5FA852" stroke-width="1.3" stroke-linejoin="round"/>' +
+      '<circle cx="50" cy="12" r="1.9" fill="#FFE27A"/>' +
+    '</g>';
+  }
+  if (head === 'clip') {
+    return '<g class="mz-pet-head mz-pet-clip">' +
+      mzPetStar(32.5, 30.5, 5.2, '#FFE27A', '#E0A82E', 1.2) +
+      mzPetStar(41, 34.5, 3.4, '#FFC2DA', '#E4689B', 1) +
+      '<circle cx="26" cy="36" r="1.4" fill="#FFFFFF"/><circle cx="37.5" cy="24.5" r="1.2" fill="#FFF7C2"/>' +
+    '</g>';
+  }
+  if (head === 'beret') {
+    return '<g class="mz-pet-head mz-pet-beret">' +
+      '<ellipse cx="42" cy="27" rx="23" ry="8.5" fill="url(#gPetBeret)" stroke="#B44B74" stroke-width="1.8" transform="rotate(-13 42 27)"/>' +
+      '<ellipse cx="40" cy="24" rx="13" ry="4.6" fill="#FFD0E1" opacity=".5" transform="rotate(-13 40 24)"/>' +
+      '<path d="M47 18.5 Q49.5 13.5 54 13.5" stroke="#B44B74" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="42.5" cy="32.5" r="2.2" fill="#FFE27A" stroke="#E0A82E" stroke-width=".9"/>' +
+    '</g>';
+  }
+  if (head === 'starpin') {
+    return '<g class="mz-pet-head mz-pet-starpin">' +
+      mzPetStar(32, 32.5, 7.2, '#FFD65C', '#E0A82E', 1.4) +
+      mzPetStar(24.5, 27.5, 3.1, '#FFF2A8', '#E0A82E', .9) +
+      '<circle cx="42.5" cy="28" r="1.5" fill="#FFF7C2"/><circle cx="25.5" cy="37.5" r="1.2" fill="#FFFFFF"/>' +
+    '</g>';
+  }
+  if (head === 'bunny') {
+    return '<g class="mz-pet-head mz-pet-bunny">' +
+      '<g transform="rotate(-15 36 24)"><ellipse cx="36" cy="15" rx="7" ry="13.5" fill="#FFFFFF" stroke="#D9CCEF" stroke-width="1.8"/><ellipse cx="36" cy="16" rx="3.4" ry="9.6" fill="#FFB7D0"/></g>' +
+      '<g transform="rotate(15 64 24)"><ellipse cx="64" cy="15" rx="7" ry="13.5" fill="#FFFFFF" stroke="#D9CCEF" stroke-width="1.8"/><ellipse cx="64" cy="16" rx="3.4" ry="9.6" fill="#FFB7D0"/></g>' +
+    '</g>';
+  }
+  if (head === 'tiara') {
+    return '<g class="mz-pet-head mz-pet-tiara">' +
+      '<path d="M37 29.5 L35 17 L42 22 L50 13 L58 22 L65 17 L63 29.5 Z" fill="url(#gPetTiara)" stroke="#B48BD6" stroke-width="1.4" stroke-linejoin="round"/>' +
+      '<rect x="37" y="26.5" width="26" height="3.6" rx="1.8" fill="#FFE9F4" stroke="#B48BD6" stroke-width="1"/>' +
+      '<circle cx="50" cy="24.5" r="2.1" fill="#FF7EA8" stroke="#D94F88" stroke-width=".7"/>' +
+      '<circle cx="41.5" cy="27" r="1.4" fill="#7FD3FF"/><circle cx="58.5" cy="27" r="1.4" fill="#7FD3FF"/>' +
+      '<circle cx="50" cy="13" r="1.6" fill="#FFF7C2" stroke="#E0A82E" stroke-width=".7"/>' +
+    '</g>';
+  }
+  if (head === 'crown') {
+    return '<g class="mz-pet-head mz-pet-crown">' +
+      '<path d="M35 30 L32.5 14 L41 20.5 L50 8.5 L59 20.5 L67.5 14 L65 30 Z" fill="url(#gPetCrown)" stroke="#C98A14" stroke-width="1.7" stroke-linejoin="round"/>' +
+      '<rect x="35" y="27.5" width="30" height="5.2" rx="2.6" fill="#FFE27A" stroke="#C98A14" stroke-width="1.3"/>' +
+      '<circle cx="50" cy="30.1" r="1.9" fill="#FF7EA8"/><circle cx="41" cy="30.1" r="1.5" fill="#7FD3FF"/><circle cx="59" cy="30.1" r="1.5" fill="#7FD3FF"/>' +
+      '<circle cx="50" cy="8.5" r="2" fill="#FFF2A8" stroke="#C98A14" stroke-width=".9"/>' +
+      '<circle cx="32.5" cy="14" r="1.8" fill="#FFF2A8" stroke="#C98A14" stroke-width=".9"/>' +
+      '<circle cx="67.5" cy="14" r="1.8" fill="#FFF2A8" stroke="#C98A14" stroke-width=".9"/>' +
+      '<path d="M39 17.5 l1.4 3" stroke="#FFFFFF" stroke-width="1.2" opacity=".85" stroke-linecap="round"/>' +
+    '</g>';
+  }
+  if (head === 'bearears') {
+    return '<g class="mz-pet-head mz-pet-bearears">' +
+      '<circle cx="28" cy="25" r="11.5" fill="#B98158" stroke="#8A5A3A" stroke-width="2"/>' +
+      '<circle cx="72" cy="25" r="11.5" fill="#B98158" stroke="#8A5A3A" stroke-width="2"/>' +
+      '<circle cx="28" cy="26.5" r="5.6" fill="#F5C9A8"/>' +
+      '<circle cx="72" cy="26.5" r="5.6" fill="#F5C9A8"/>' +
+    '</g>';
+  }
+  if (head === 'catears') {
+    return '<g class="mz-pet-head mz-pet-catears">' +
+      '<path d="M26 34 L22 10 L44 25 Z" fill="#FFF3E6" stroke="#D9A86C" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M74 34 L78 10 L56 25 Z" fill="#FFF3E6" stroke="#D9A86C" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M29.5 28 L27 17 L38 24.5 Z" fill="#FFB7C8"/>' +
+      '<path d="M70.5 28 L73 17 L62 24.5 Z" fill="#FFB7C8"/>' +
+    '</g>';
+  }
+  if (head === 'flowercrown') {
+    const fl = function (x, y, c, c2) { return '<circle cx="' + x + '" cy="' + y + '" r="4.4" fill="' + c + '" stroke="' + c2 + '" stroke-width="1.1"/><circle cx="' + x + '" cy="' + y + '" r="1.6" fill="#FFE27A"/>'; };
+    return '<g class="mz-pet-head mz-pet-flowercrown">' +
+      '<path d="M22 35 Q50 20 78 35" stroke="#7CC46A" stroke-width="3.2" fill="none" stroke-linecap="round"/>' +
+      fl(26, 33, '#FFFFFF', '#E0B8D0') + fl(37, 27, '#FFF4A8', '#E0B94E') + fl(50, 24, '#FFFFFF', '#E0B8D0') + fl(63, 27, '#FFF4A8', '#E0B94E') + fl(74, 33, '#FFFFFF', '#E0B8D0') +
+      '<path d="M30 29 q3 -5 7 -2 M70 29 q-3 -5 -7 -2" stroke="#5FA852" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+    '</g>';
+  }
+  if (head === 'santahat') {
+    return '<g class="mz-pet-head mz-pet-santahat">' +
+      '<path d="M27 30 Q34 4 63 2 Q58 16 68 24 L68 30 Z" fill="#E2574C" stroke="#B23A32" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M63 2 Q74 8 70 18" stroke="#E2574C" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="71" cy="20" r="4.6" fill="#FFFFFF" stroke="#D7DCEA" stroke-width="1.4"/>' +
+      '<path d="M25 30 Q48 22 70 30 L69 35 Q48 27 26 35 Z" fill="#FFFFFF" stroke="#D7DCEA" stroke-width="1.6"/>' +
+    '</g>';
+  }
+  if (head === 'partyhat') {
+    return '<g class="mz-pet-head mz-pet-partyhat">' +
+      '<path d="M50 3 L68 32 Q50 27 32 32 Z" fill="#FF9CC4" stroke="#E4689B" stroke-width="1.8" stroke-linejoin="round"/>' +
+      '<path d="M43 22 L57 22 M46 14 L54 14" stroke="#FFE27A" stroke-width="3" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="3" r="3.6" fill="#7FD3FF" stroke="#49A8D8" stroke-width="1.2"/>' +
+      '<path d="M50 3 Q54 7 58 9" stroke="#7FD3FF" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+    '</g>';
+  }
+  if (head === 'wizhat') {
+    return '<g class="mz-pet-head mz-pet-wizhat">' +
+      '<path d="M50 0 Q58 18 70 32 Q50 26 30 32 Q42 18 50 0 Z" fill="url(#gPetWizardHat)" stroke="#4B3A9C" stroke-width="1.8" stroke-linejoin="round"/>' +
+      '<path d="M28 32 Q50 24 72 32 L72 37 Q50 29 28 37 Z" fill="#FFE27A" stroke="#C98A14" stroke-width="1.5"/>' +
+      '<path d="' + petStarPath(48, 20, 4.2) + '" fill="#FFF2A8"/>' +
+      '<path d="' + petStarPath(58, 28, 2.8) + '" fill="#FFF2A8"/>' +
+      '<circle cx="40" cy="27" r="1.4" fill="#FFF7C2"/>' +
+    '</g>';
+  }
+  if (head === 'chefhat') {
+    return '<g class="mz-pet-head mz-pet-chefhat">' +
+      '<path d="M30 30 Q22 30 22 22 Q22 14 31 13 Q32 4 42 4 Q46 0 52 3 Q60 0 64 6 Q74 6 75 16 Q81 19 78 27 Q76 31 70 30 Z" fill="#FFFFFF" stroke="#CDD3E6" stroke-width="2" stroke-linejoin="round"/>' +
+      '<rect x="31" y="27" width="38" height="8" rx="3" fill="#F3F5FC" stroke="#CDD3E6" stroke-width="1.8"/>' +
+      '<path d="M36 31 h28" stroke="#DDE2F2" stroke-width="1.6" stroke-linecap="round"/>' +
+    '</g>';
+  }
+  if (head === 'frog') {
+    return '<g class="mz-pet-head mz-pet-frog">' +
+      '<path d="M24 30 Q24 12 50 12 Q76 12 76 30 Q50 25 24 30 Z" fill="#8CD86C" stroke="#4F9A3E" stroke-width="2" stroke-linejoin="round"/>' +
+      '<circle cx="34" cy="13" r="7.6" fill="#FFFFFF" stroke="#4F9A3E" stroke-width="1.8"/>' +
+      '<circle cx="66" cy="13" r="7.6" fill="#FFFFFF" stroke="#4F9A3E" stroke-width="1.8"/>' +
+      '<circle cx="35.5" cy="14.4" r="2.8" fill="#2E4D2A"/><circle cx="64.5" cy="14.4" r="2.8" fill="#2E4D2A"/>' +
+      '<path d="M40 24 Q50 29 60 24" stroke="#4F9A3E" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+    '</g>';
+  }
+  return '';
+}
+function mzPetPropBackLayer(prop) {
+  if (prop === 'backpack') {
+    return '<g class="mz-pet-prop mz-pet-backpack-back">' +
+      '<rect x="8" y="45" width="24" height="34" rx="11" fill="#FFB26B" stroke="#D9853C" stroke-width="2"/>' +
+      '<rect x="11" y="60" width="18" height="14" rx="6" fill="#FFD3A3" stroke="#D9853C" stroke-width="1.4"/>' +
+      '<path d="M13 45 Q20 38.5 28 45" stroke="#D9853C" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="20" cy="52" r="1.8" fill="#FFE27A" stroke="#D9853C" stroke-width=".8"/>' +
+    '</g>';
+  }
+  if (prop === 'fairywings') {
+    return '<g class="mz-pet-prop mz-pet-fairywings">' +
+      '<path d="M28 52 C6 30 -4 46 8 62 C0 76 14 90 30 74 Z" fill="#D8F2FF" stroke="#8FCBEA" stroke-width="1.8" opacity=".9"/>' +
+      '<path d="M72 52 C94 30 104 46 92 62 C100 76 86 90 70 74 Z" fill="#D8F2FF" stroke="#8FCBEA" stroke-width="1.8" opacity=".9"/>' +
+      '<path d="M20 50 C10 42 4 48 10 58 M80 50 C90 42 96 48 90 58" stroke="#FFFFFF" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="14" cy="72" r="2" fill="#FFE27A"/><circle cx="86" cy="72" r="2" fill="#FFE27A"/>' +
+    '</g>';
+  }
+  return '';
+}
+function mzPetPropLayer(prop) {
+  if (!prop || prop === 'none') return '';
+  if (prop === 'glasses') {
+    return '<g class="mz-pet-prop mz-pet-glasses">' +
+      '<circle cx="38" cy="56.5" r="9.5" fill="rgba(255,255,255,.28)" stroke="#5B4A8C" stroke-width="2.2"/>' +
+      '<circle cx="62" cy="56.5" r="9.5" fill="rgba(255,255,255,.28)" stroke="#5B4A8C" stroke-width="2.2"/>' +
+      '<path d="M47.5 56 Q50 53.4 52.5 56" stroke="#5B4A8C" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M28.5 55 L21 52.5 M71.5 55 L79 52.5" stroke="#5B4A8C" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M32.5 53.5 Q34.5 51 37.5 51 M56.5 53.5 Q58.5 51 61.5 51" stroke="#FFFFFF" stroke-width="1.6" fill="none" opacity=".8" stroke-linecap="round"/>' +
+    '</g>';
+  }
+  if (prop === 'heartglasses') {
+    return '<g class="mz-pet-prop mz-pet-heartglasses">' +
+      '<path d="M38 63.5 C30.5 58 30 51.5 34.5 49.6 C36.8 48.7 38 50.4 38 51.8 C38 50.4 39.2 48.7 41.5 49.6 C46 51.5 45.5 58 38 63.5 Z" fill="#FF5C9A" stroke="#C8346F" stroke-width="1.6" opacity=".92"/>' +
+      '<path d="M62 63.5 C54.5 58 54 51.5 58.5 49.6 C60.8 48.7 62 50.4 62 51.8 C62 50.4 63.2 48.7 65.5 49.6 C70 51.5 69.5 58 62 63.5 Z" fill="#FF5C9A" stroke="#C8346F" stroke-width="1.6" opacity=".92"/>' +
+      '<path d="M45.5 55 Q50 52.5 54.5 55" stroke="#C8346F" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M28.5 54.5 L20.5 52 M71.5 54.5 L79.5 52" stroke="#C8346F" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M34.4 53.2 Q36 51.4 38.2 52 M58.4 53.2 Q60 51.4 62.2 52" stroke="#FFD3E4" stroke-width="1.6" fill="none" opacity=".85" stroke-linecap="round"/>' +
+    '</g>';
+  }
+  if (prop === 'wand') {
+    return '<g class="mz-pet-prop mz-pet-wand">' +
+      '<path d="M79 67 L88.5 40" stroke="#B98548" stroke-width="3.4" stroke-linecap="round"/>' +
+      '<path d="M79 67 L88.5 40" stroke="#F3D9A8" stroke-width="1.2" stroke-linecap="round"/>' +
+      mzPetStar(90.5, 32.5, 8.6, '#FFE066', '#D99A1F', 1.5) +
+      '<circle cx="80" cy="27" r="1.8" fill="#FFD3E4"/><circle cx="96" cy="46" r="1.5" fill="#FFF2A8"/><circle cx="83.5" cy="47" r="1.2" fill="#C9B6FF"/>' +
+      mzPetStar(74.5, 31, 3, '#FFC2DA', '#E4689B', .8) +
+    '</g>';
+  }
+  if (prop === 'backpack') {
+    return '<g class="mz-pet-prop mz-pet-backpack">' +
+      '<path d="M33 44 Q26 58 28.5 78" stroke="#E0944A" stroke-width="4.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M67 44 Q74 58 71.5 78" stroke="#E0944A" stroke-width="4.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M33 44 Q26 58 28.5 78 M67 44 Q74 58 71.5 78" stroke="#FFD3A3" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+    '</g>';
+  }
+  if (prop === 'headphones') {
+    return '<g class="mz-pet-prop mz-pet-headphones">' +
+      '<path d="M17 58 C17 20 83 20 83 58" stroke="#6C5CE0" stroke-width="5.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M20 52 C24 26 76 26 80 52" stroke="#A99BFF" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>' +
+      '<rect x="9.5" y="50" width="15" height="19" rx="7" fill="#7C6CF0" stroke="#5B4FD6" stroke-width="1.8"/>' +
+      '<rect x="75.5" y="50" width="15" height="19" rx="7" fill="#7C6CF0" stroke="#5B4FD6" stroke-width="1.8"/>' +
+      '<rect x="12.5" y="54" width="4" height="11" rx="2" fill="#D8D0FF" opacity=".8"/>' +
+      '<rect x="78.5" y="54" width="4" height="11" rx="2" fill="#D8D0FF" opacity=".8"/>' +
+    '</g>';
+  }
+  if (prop === 'halo') {
+    return '<g class="mz-pet-prop mz-pet-halo">' +
+      '<ellipse cx="50" cy="7" rx="17" ry="4.6" fill="none" stroke="#FFE066" stroke-width="4" opacity=".55"/>' +
+      '<ellipse cx="50" cy="7" rx="17" ry="4.6" fill="none" stroke="#FFF2A8" stroke-width="2.6"/>' +
+      '<ellipse cx="50" cy="7" rx="17" ry="4.6" fill="none" stroke="#E0A82E" stroke-width=".9" opacity=".7"/>' +
+    '</g>';
+  }
+  if (prop === 'starface') {
+    return '<g class="mz-pet-prop mz-pet-starface">' +
+      '<path d="' + petStarPath(28, 64, 4.2) + '" fill="#FFD65C" stroke="#E0A82E" stroke-width=".9"/>' +
+      '<path d="' + petStarPath(72, 64, 4.2) + '" fill="#FFD65C" stroke="#E0A82E" stroke-width=".9"/>' +
+      '<path d="' + petStarPath(50, 42, 3.4) + '" fill="#FF9CC4" stroke="#E4689B" stroke-width=".7"/>' +
+      '<circle cx="22" cy="55" r="1.3" fill="#FFF7C2"/><circle cx="78" cy="55" r="1.3" fill="#FFF7C2"/>' +
+    '</g>';
+  }
+  if (prop === 'starmask') {
+    return '<g class="mz-pet-prop mz-pet-starmask">' +
+      '<path d="M22 53 Q30 46 41 51 Q50 54 59 51 Q70 46 78 53 Q76 64 63 65 Q52 65 50 60 Q48 65 37 65 Q24 64 22 53 Z" fill="#7C5CD6" stroke="#4B3A9C" stroke-width="1.8" stroke-linejoin="round" opacity=".92"/>' +
+      '<path d="M28 54 Q34 50 41 53" stroke="#C9B6FF" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M59 53 Q66 50 72 54" stroke="#C9B6FF" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<path d="' + petStarPath(50, 54, 3) + '" fill="#FFE27A"/>' +
+      '<circle cx="26" cy="56" r="1.4" fill="#FFE27A"/><circle cx="74" cy="56" r="1.4" fill="#FFE27A"/>' +
+    '</g>';
+  }
+  if (prop === 'mustache') {
+    return '<g class="mz-pet-prop mz-pet-mustache">' +
+      '<path d="M50 67 Q42 62.5 35 65 Q31 67.5 34 70.5 Q42 70 50 68.5 Q58 70 66 70.5 Q69 67.5 65 65 Q58 62.5 50 67 Z" fill="#5B4636" stroke="#3E2F24" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '</g>';
+  }
+  if (prop === 'balloon') {
+    return '<g class="mz-pet-prop mz-pet-balloon">' +
+      '<path d="M80 58 Q84 70 78 82" stroke="#B8B0D8" stroke-width="1.4" fill="none"/>' +
+      '<ellipse cx="82" cy="34" rx="11" ry="13.5" fill="#FF7F9E" stroke="#D94F88" stroke-width="1.8"/>' +
+      '<ellipse cx="78" cy="29" rx="3.4" ry="4.6" fill="#FFFFFF" opacity=".65" transform="rotate(-20 78 29)"/>' +
+      '<path d="M82 47.5 L79 52 L85 52 Z" fill="#D94F88"/>' +
+    '</g>';
+  }
+  if (prop === 'icecream') {
+    return '<g class="mz-pet-prop mz-pet-icecream">' +
+      '<path d="M76 62 L90 62 L83 86 Z" fill="#F2C27A" stroke="#C9924A" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M78 66 l8 6 M82 64 l6 5" stroke="#C9924A" stroke-width="1" opacity=".7"/>' +
+      '<circle cx="83" cy="57" r="8.4" fill="#FFC2DA" stroke="#E4689B" stroke-width="1.6"/>' +
+      '<circle cx="78.5" cy="51" r="5.2" fill="#FFF0C2" stroke="#E0B94E" stroke-width="1.3"/>' +
+      '<circle cx="83" cy="48.5" r="3" fill="#FF7F9E"/>' +
+    '</g>';
+  }
+  if (prop === 'camera') {
+    return '<g class="mz-pet-prop mz-pet-camera">' +
+      '<path d="M77 46 Q80 62 76 74" stroke="#8A6A9C" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+      '<rect x="66" y="70" width="26" height="18" rx="4.5" fill="#6B5AA8" stroke="#42357A" stroke-width="1.8"/>' +
+      '<rect x="72" y="66" width="9" height="5" rx="1.6" fill="#8A78C8" stroke="#42357A" stroke-width="1.4"/>' +
+      '<circle cx="79" cy="79" r="5.8" fill="#DCE6FF" stroke="#42357A" stroke-width="1.8"/>' +
+      '<circle cx="79" cy="79" r="2.8" fill="#7FD3FF"/>' +
+      '<circle cx="88" cy="73.5" r="1.4" fill="#FFE27A"/>' +
+    '</g>';
+  }
+  if (prop === 'guitar') {
+    return '<g class="mz-pet-prop mz-pet-guitar">' +
+      '<path d="M74 66 L88 42" stroke="#B98548" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="M86 45 L91 36 L94 38 L89 47 Z" fill="#8A5A2B"/>' +
+      '<ellipse cx="68" cy="77" rx="10.5" ry="12" fill="#F0A860" stroke="#B0712E" stroke-width="1.8" transform="rotate(-28 68 77)"/>' +
+      '<circle cx="68" cy="77" r="3.4" fill="#5B3A1E"/>' +
+      '<path d="M70 62 L84 50" stroke="#FFF2D8" stroke-width="1.1"/>' +
+      '<circle cx="64" cy="72" r="1.4" fill="#FFF7C2"/><circle cx="72" cy="82" r="1.4" fill="#FFF7C2"/>' +
+    '</g>';
+  }
+  return '';
+}
+function mzPetWearLayer(wear) {
+  if (!wear || wear === 'season') return '';
+  if (wear === 'check') {
+    return '<g class="mz-pet-wear mz-pet-check">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M9 83 Q50 74.5 91 83 L91 99 L9 99 Z" fill="#FFF9F0" stroke="#E6D6C2" stroke-width="1.3"/>' +
+        '<path d="M9 83 Q50 74.5 91 83 L91 87 Q50 78.5 9 87 Z" fill="#FFD3E4"/>' +
+        '<path d="M33 78 L67 78 L71 99 L29 99 Z" fill="#FFB7D2" stroke="#E4689B" stroke-width="1.3"/>' +
+        '<path d="M36 78 L34 70 L39 70 L41.5 78 Z" fill="#FFB7D2" stroke="#E4689B" stroke-width="1.1"/>' +
+        '<path d="M64 78 L66 70 L61 70 L58.5 78 Z" fill="#FFB7D2" stroke="#E4689B" stroke-width="1.1"/>' +
+        '<g fill="#FFFFFF" opacity=".65"><rect x="34" y="82" width="5" height="5"/><rect x="44" y="82" width="5" height="5"/><rect x="54" y="82" width="5" height="5"/><rect x="64" y="82" width="5" height="5"/><rect x="39" y="89" width="5" height="5"/><rect x="49" y="89" width="5" height="5"/><rect x="59" y="89" width="5" height="5"/><rect x="34" y="94" width="5" height="4"/><rect x="44" y="94" width="5" height="4"/><rect x="54" y="94" width="5" height="4"/><rect x="64" y="94" width="5" height="4"/></g>' +
+        '<circle cx="43" cy="80.5" r="1.7" fill="#FFE27A" stroke="#D99A1F" stroke-width=".7"/><circle cx="57" cy="80.5" r="1.7" fill="#FFE27A" stroke="#D99A1F" stroke-width=".7"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'hoodie') {
+    return '<g class="mz-pet-wear mz-pet-hoodie">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M7 84 Q50 75 93 84 L93 99 L7 99 Z" fill="#FFB877" stroke="#E08F49" stroke-width="1.6"/>' +
+        '<path d="M7 84 Q50 75 93 84" stroke="#FFF1DC" stroke-width="2.4" fill="none"/>' +
+        '<path d="M31 80 Q50 94 69 80 Q50 86 31 80 Z" fill="#FFD3A3" stroke="#E08F49" stroke-width="1.2"/>' +
+        '<path d="M35 89 Q50 95 65 89 L63 97 Q50 100 37 97 Z" fill="#F5A55E" stroke="#E08F49" stroke-width="1.2"/>' +
+        '<path d="M45 81 L45 88 M55 81 L55 88" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<circle cx="45" cy="88.6" r="1.3" fill="#fff"/><circle cx="55" cy="88.6" r="1.3" fill="#fff"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'dress') {
+    return '<g class="mz-pet-wear mz-pet-dress">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M14 82 Q50 75 86 82 L95 99 L5 99 Z" fill="#FFE9A8" stroke="#E0B94E" stroke-width="1.6"/>' +
+        '<path d="M14 82 Q50 75 86 82" stroke="#FFFFFF" stroke-width="1.8" fill="none" opacity=".9"/>' +
+        '<path d="M50 79 L41 83 Q45 89 50 88 Z" fill="#FFFFFF" stroke="#E0B94E" stroke-width="1.1"/>' +
+        '<path d="M50 79 L59 83 Q55 89 50 88 Z" fill="#FFFFFF" stroke="#E0B94E" stroke-width="1.1"/>' +
+        '<g transform="translate(25,91) scale(.9)">' + mzFlowerSVG() + '</g>' +
+        '<g transform="translate(40,95) scale(.9)">' + mzFlowerSVG() + '</g>' +
+        '<g transform="translate(58,94) scale(.9)">' + mzFlowerSVG() + '</g>' +
+        '<g transform="translate(72,91) scale(.9)">' + mzFlowerSVG() + '</g>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'blazer') {
+    return '<g class="mz-pet-wear mz-pet-blazer">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M8 84 Q50 75 92 84 L92 99 L8 99 Z" fill="#3B4A7A" stroke="#2A355C" stroke-width="1.6"/>' +
+        '<path d="M8 84 Q50 75 92 84" stroke="#5B6DA8" stroke-width="1.6" fill="none"/>' +
+        '<path d="M39 78 L50 88 L61 78 L56 76 L50 82 L44 76 Z" fill="#FFFFFF"/>' +
+        '<path d="M50 82 L46.5 86 L50 91 L53.5 86 Z" fill="#E2574C"/>' +
+        '<path d="M39 78 L33 92 M61 78 L67 92" stroke="#2A355C" stroke-width="1.5" fill="none"/>' +
+        '<circle cx="50" cy="93" r="1.5" fill="#FFE27A"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'wizard') {
+    return '<g class="mz-pet-wear mz-pet-wizard">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M-2 42 C10 42 22 47 30 54 C22 64 20 80 32 99 L-2 99 Z" fill="url(#gPetWizardCloak)"/>' +
+        '<path d="M102 42 C90 42 78 47 70 54 C78 64 80 80 68 99 L102 99 Z" fill="url(#gPetWizardCloak)"/>' +
+        '<path d="M-2 42 C10 42 22 47 30 54" stroke="#FFE27A" stroke-width="2.4" fill="none"/>' +
+        '<path d="M102 42 C90 42 78 47 70 54" stroke="#FFE27A" stroke-width="2.4" fill="none"/>' +
+        '<path d="' + petStarPath(7, 64, 5.4) + '" fill="#FFE27A"/>' +
+        '<path d="' + petStarPath(92, 66, 5.2) + '" fill="#FFE27A"/>' +
+        '<path d="' + petStarPath(9, 82, 3.6) + '" fill="#FFF2A8"/>' +
+        '<path d="' + petStarPath(90, 86, 3.6) + '" fill="#FFF2A8"/>' +
+        '<path d="M40 79 L50 89 L60 79 L55 77 L50 83 L45 77 Z" fill="#7C5CD6" stroke="#FFE27A" stroke-width="1.2"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'space') {
+    return '<g class="mz-pet-wear mz-pet-space">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M8 83 Q50 75 92 83 L92 99 L8 99 Z" fill="#F4F7FF" stroke="#B8C3E0" stroke-width="1.6"/>' +
+        '<path d="M8 88 Q50 80 92 88" stroke="#FF8A4C" stroke-width="2.6" fill="none"/>' +
+        '<path d="M8 94 Q50 86 92 94" stroke="#5B8FF0" stroke-width="2" fill="none" opacity=".8"/>' +
+        '<rect x="39" y="83" width="22" height="12" rx="4" fill="#DCE6FF" stroke="#8FA3D6" stroke-width="1.3"/>' +
+        '<circle cx="45" cy="89" r="2" fill="#FF6B6B"/><circle cx="51" cy="89" r="2" fill="#FFD65C"/><rect x="55" y="87" width="4" height="4" rx="1" fill="#5B8FF0"/>' +
+        '<path d="M33 78 L40 83 M67 78 L60 83" stroke="#B8C3E0" stroke-width="2.4" fill="none"/>' +
+        '<circle cx="50" cy="60" r="17" fill="none" stroke="#C9D6F2" stroke-width="2.6" opacity=".6"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'royal') {
+    return '<g class="mz-pet-wear mz-pet-royal">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M-2 42 C10 42 22 47 30 54 C22 64 20 80 32 99 L-2 99 Z" fill="url(#gPetRoyalCloak)"/>' +
+        '<path d="M102 42 C90 42 78 47 70 54 C78 64 80 80 68 99 L102 99 Z" fill="url(#gPetRoyalCloak)"/>' +
+        '<path d="M-2 42 C10 42 22 47 30 54" stroke="#FFFFFF" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+        '<path d="M102 42 C90 42 78 47 70 54" stroke="#FFFFFF" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+        '<path d="M30 54 C22 64 20 80 32 99" stroke="#FFFFFF" stroke-width="4.4" fill="none" stroke-linecap="round"/>' +
+        '<path d="M70 54 C78 64 80 80 68 99" stroke="#FFFFFF" stroke-width="4.4" fill="none" stroke-linecap="round"/>' +
+        '<path d="' + petStarPath(8, 65, 5.4) + '" fill="#B3223A"/>' +
+        '<path d="' + petStarPath(91, 69, 5.2) + '" fill="#B3223A"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'knit') {
+    return '<g class="mz-pet-wear mz-pet-knit">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M8 82 Q50 73 92 82 L92 99 L8 99 Z" fill="#CDEBFF" stroke="#8FBDE6" stroke-width="1.6"/>' +
+        '<path d="M8 82 Q50 73 92 82" stroke="#FFFFFF" stroke-width="2.2" fill="none"/>' +
+        '<path d="M15 86 l3 5 3 -5 M25 85 l3 5 3 -5 M35 84 l3 5 3 -5 M45 83.5 l3 5 3 -5 M55 83.5 l3 5 3 -5 M65 84 l3 5 3 -5 M75 85 l3 5 3 -5 M85 86 l3 5 3 -5" stroke="#8FBDE6" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+        '<path d="M30 79 Q50 92 70 79 Q50 85 30 79 Z" fill="#E4F3FF" stroke="#8FBDE6" stroke-width="1.2"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'sport') {
+    return '<g class="mz-pet-wear mz-pet-sport">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M8 84 Q50 75 92 84 L92 99 L8 99 Z" fill="#FFFFFF" stroke="#B8C3E0" stroke-width="1.6"/>' +
+        '<path d="M8 86 Q50 77 92 86" stroke="#FF8A4C" stroke-width="2.4" fill="none"/>' +
+        '<path d="M8 93 Q50 84 92 93" stroke="#5B8FF0" stroke-width="2.2" fill="none"/>' +
+        '<text x="50" y="92.5" text-anchor="middle" font-size="11" font-weight="800" fill="#3B4A7A" font-family="Arial, sans-serif">7</text>' +
+        '<path d="M33 78 L43 84 L38 86 Z M67 78 L57 84 L62 86 Z" fill="#FF8A4C"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'raincoat') {
+    return '<g class="mz-pet-wear mz-pet-raincoat">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M6 80 Q50 70 94 80 L94 99 L6 99 Z" fill="#FFD65C" stroke="#D9A82E" stroke-width="1.7"/>' +
+        '<path d="M50 74 L42 82 Q46 87 50 86 Z M50 74 L58 82 Q54 87 50 86 Z" fill="#FFE99A" stroke="#D9A82E" stroke-width="1.1"/>' +
+        '<path d="M44 86 v3 M50 86 v3 M56 86 v3" stroke="#B8861B" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<path d="M12 84 Q50 76 88 84" stroke="#FFEA9C" stroke-width="1.6" fill="none" stroke-dasharray="3 3"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'pajama') {
+    return '<g class="mz-pet-wear mz-pet-pajama">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M8 83 Q50 74 92 83 L92 99 L8 99 Z" fill="#4B4F9E" stroke="#34387A" stroke-width="1.6"/>' +
+        '<path d="M8 83 Q50 74 92 83" stroke="#FFF2A8" stroke-width="2" fill="none"/>' +
+        '<path d="' + petStarPath(20, 90, 3.4) + '" fill="#FFE27A"/>' +
+        '<path d="' + petStarPath(36, 86, 2.6) + '" fill="#FFF2A8"/>' +
+        '<path d="' + petStarPath(52, 93, 3.2) + '" fill="#FFE27A"/>' +
+        '<path d="' + petStarPath(68, 87, 2.6) + '" fill="#FFF2A8"/>' +
+        '<path d="' + petStarPath(82, 92, 3.4) + '" fill="#FFE27A"/>' +
+        '<path d="M44 84 v3 M56 84 v3" stroke="#FFE27A" stroke-width="1.6" stroke-linecap="round"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'stripe') {
+    return '<g class="mz-pet-wear mz-pet-stripe">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M8 82 Q50 73 92 82 L92 99 L8 99 Z" fill="#FFFFFF" stroke="#C9D0E8" stroke-width="1.5"/>' +
+        '<path d="M8 85 Q50 76 92 85 M8 91 Q50 82 92 91 M8 97 Q50 88 92 97" stroke="#FF7F9E" stroke-width="2.6" fill="none"/>' +
+        '<path d="M38 78 Q50 85 62 78" stroke="#C9D0E8" stroke-width="2" fill="none"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'explorer') {
+    return '<g class="mz-pet-wear mz-pet-explorer">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M12 82 Q50 74 88 82 L88 96 Q50 102 12 96 Z" fill="#C9A46B" stroke="#8F6A3A" stroke-width="1.7"/>' +
+        '<path d="M50 77 L50 98" stroke="#8F6A3A" stroke-width="1.5"/>' +
+        '<rect x="24" y="86" width="14" height="9" rx="2" fill="#E4C98F" stroke="#8F6A3A" stroke-width="1.1"/>' +
+        '<rect x="62" y="86" width="14" height="9" rx="2" fill="#E4C98F" stroke="#8F6A3A" stroke-width="1.1"/>' +
+        '<circle cx="50" cy="86" r="1.6" fill="#FFE27A"/><circle cx="50" cy="92" r="1.6" fill="#FFE27A"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (wear === 'princess') {
+    return '<g class="mz-pet-wear mz-pet-princess">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M16 80 Q50 73 84 80 L97 99 L3 99 Z" fill="#FFC2E2" stroke="#E4689B" stroke-width="1.7"/>' +
+        '<path d="M16 80 Q50 73 84 80" stroke="#FFFFFF" stroke-width="2.2" fill="none"/>' +
+        '<path d="M50 80 L42 84 Q46 92 50 91 Z M50 80 L58 84 Q54 92 50 91 Z" fill="#FFFFFF" stroke="#E4689B" stroke-width="1.1"/>' +
+        '<path d="M20 88 Q50 82 80 88" stroke="#FFF0F8" stroke-width="1.8" fill="none" stroke-dasharray="4 3"/>' +
+        '<path d="' + petStarPath(26, 94, 3.2) + '" fill="#FFE27A"/>' +
+        '<path d="' + petStarPath(74, 94, 3.2) + '" fill="#FFE27A"/>' +
+        '<circle cx="50" cy="85" r="2.6" fill="#FF7EA8" stroke="#D94F88" stroke-width=".9"/>' +
+      '</g>' +
+    '</g>';
+  }
+  return '';
+}
+
+/* =========================================================
+   산책길 모찌 계절 의상 · 시간대 소품 레이어 (viewBox 0 0 100 112)
+   ========================================================= */
+function mzFlowerSVG() {
+  let p = '';
+  for (let i = 0; i < 5; i++) {
+    const a = (-90 + i * 72) * Math.PI / 180;
+    const px = (Math.cos(a) * 2.9).toFixed(2), py = (Math.sin(a) * 2.9).toFixed(2);
+    p += '<ellipse cx="' + px + '" cy="' + py + '" rx="2.5" ry="1.9" fill="#FFB1D0" stroke="#EE7FAD" stroke-width=".7" transform="rotate(' + (i * 72) + ' ' + px + ' ' + py + ')"/>';
+  }
+  return p + '<circle cx="0" cy="0" r="1.9" fill="#FFE27A" stroke="#E3A93A" stroke-width=".7"/>';
+}
+function mzSeasonLayer(season) {
+  if (season === 'spring') {
+    return '<g class="mz-outfit mz-season-spring">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M11 83 Q50 74.5 89 83 L89 97 L11 97 Z" fill="url(#gSpringShirt)"/>' +
+        '<path d="M11 84 Q50 75.5 89 84" stroke="#FFFFFF" stroke-width="1.5" fill="none" opacity=".85"/>' +
+        '<path d="M50 77 L37 82.5 Q42.5 89.5 50 87.5 Z" fill="#FFFFFF" stroke="#EFB6D0" stroke-width="1.4" stroke-linejoin="round"/>' +
+        '<path d="M50 77 L63 82.5 Q57.5 89.5 50 87.5 Z" fill="#FFFFFF" stroke="#EFB6D0" stroke-width="1.4" stroke-linejoin="round"/>' +
+        '<circle cx="50" cy="84.2" r="1.8" fill="#FFD66B" stroke="#E3A93A" stroke-width=".8"/>' +
+      '</g>' +
+      '<g class="mz-flower" transform="translate(24.5,40.5)">' + mzFlowerSVG() + '</g>' +
+    '</g>';
+  }
+  if (season === 'summer') {
+    return '<g class="mz-outfit mz-season-summer">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M10 83 Q50 74.5 90 83 L90 97 L10 97 Z" fill="url(#gSummerShirt)"/>' +
+        '<path d="M10 86.5 Q50 78 90 86.5" stroke="#FFFFFF" stroke-width="2.8" fill="none" opacity=".9"/>' +
+        '<path d="M10 91 Q50 82.5 90 91" stroke="#FFFFFF" stroke-width="2.8" fill="none" opacity=".9"/>' +
+        '<path d="M38 80 Q50 87 62 80" stroke="#FFFFFF" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (season === 'autumn') {
+    return '<g class="mz-outfit mz-season-autumn">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M11 83 Q50 75 89 83 L89 97 L11 97 Z" fill="url(#gAutumnKnit)"/>' +
+        '<g stroke="#8F6238" stroke-width="1.1" opacity=".36" stroke-linecap="round">' +
+          '<path d="M19 81.6 L18 95"/><path d="M26 80.2 L25.5 95"/><path d="M33 79.2 L33 95"/><path d="M40 78.6 L40 95"/><path d="M50 78.2 L50 95"/><path d="M60 78.6 L60 95"/><path d="M67 79.2 L67 95"/><path d="M74 80.2 L74.5 95"/><path d="M81 81.6 L82 95"/>' +
+        '</g>' +
+        '<path d="M40 79.5 L50 88.5 L60 79.5" stroke="#F7DFB8" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<path d="M11 83.6 Q50 75.6 89 83.6" stroke="#F7DFB8" stroke-width="1.8" fill="none" opacity=".9"/>' +
+      '</g>' +
+    '</g>';
+  }
+  if (season === 'winter') {
+    return '<g class="mz-outfit mz-season-winter">' +
+      '<g clip-path="url(#mzBodyClip)">' +
+        '<path d="M9 84 Q50 77 91 84 L91 98 L9 98 Z" fill="url(#gWinterCoat)"/>' +
+        '<path d="M9 84.6 Q50 77.6 91 84.6" stroke="#FFFFFF" stroke-width="2.6" fill="none" opacity=".95" stroke-linecap="round"/>' +
+        '<path d="M45 87 L45 95" stroke="#5C7FC0" stroke-width="1.2" opacity=".55"/>' +
+        '<path d="M13 80 Q50 72.8 87 80 L87 89 Q50 81.8 13 89 Z" fill="url(#gScarf)" stroke="#C24444" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<g clip-path="url(#mzScarfClip)" stroke="#FFF3DE" stroke-width="3.2" opacity=".94"><path d="M27.5 74 L27.5 92"/><path d="M50 72 L50 90"/><path d="M72.5 74 L72.5 92"/></g>' +
+        '<path d="M13 80 Q50 72.8 87 80" stroke="#B33C3C" stroke-width="1.1" fill="none" opacity=".5"/>' +
+        '<path d="M13 89 Q50 81.8 87 89" stroke="#B33C3C" stroke-width="1.1" fill="none" opacity=".5"/>' +
+      '</g>' +
+      '<path d="M63 79 C71 81 75 87 73.5 93 L65.5 92 C67 87.5 66 83.5 60.5 81 Z" fill="url(#gScarf)" stroke="#C24444" stroke-width="1.3" stroke-linejoin="round"/>' +
+      '<path d="M65.5 88 L72.5 89" stroke="#FFF3DE" stroke-width="1.8" opacity=".9" stroke-linecap="round"/>' +
+      '<g stroke="#D25656" stroke-width="1.3" stroke-linecap="round"><path d="M66 92.6 L65.6 96"/><path d="M69 92.8 L69 96.2"/><path d="M72 93 L72.6 96.2"/></g>' +
+    '</g>';
+  }
+  return '';
+}
+/* 저녁/밤: 따뜻한 겉옷(가디건·망토)을 양옆에 둘러입음 */
+function mzEveningLayer() {
+  return '<g class="mz-outfit mz-evening-cloak">' +
+    '<g clip-path="url(#mzBodyClip)">' +
+      '<path d="M-2 42 C10 42 22 47 30 54 C22 64 20 80 32 99 L-2 99 Z" fill="url(#gNightCloak)"/>' +
+      '<path d="M102 42 C90 42 78 47 70 54 C78 64 80 80 68 99 L102 99 Z" fill="url(#gNightCloak)"/>' +
+      '<path d="M-2 42 C10 42 22 47 30 54" stroke="#FFE7C6" stroke-width="2.4" fill="none" opacity=".85"/>' +
+      '<path d="M102 42 C90 42 78 47 70 54" stroke="#FFE7C6" stroke-width="2.4" fill="none" opacity=".85"/>' +
+      '<path d="M30 54 C22 64 20 80 32 99" stroke="#FFF3E2" stroke-width="3.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M70 54 C78 64 80 80 68 99" stroke="#FFF3E2" stroke-width="3.2" fill="none" stroke-linecap="round"/>' +
+      '<g stroke="#B8533A" stroke-width="1" opacity=".28"><path d="M10 58 L8 96"/><path d="M17 60 L15 96"/><path d="M90 58 L92 96"/><path d="M83 60 L85 96"/></g>' +
+    '</g>' +
+  '</g>';
+}
+/* 아침: 선글라스 */
+function mzSunglassLayer() {
+  return '<g class="mz-outfit mz-sunglass">' +
+    '<path d="M28.5 54 L18 51.5" stroke="#2B2547" stroke-width="2.2" stroke-linecap="round"/>' +
+    '<path d="M71.5 54 L82 51.5" stroke="#2B2547" stroke-width="2.2" stroke-linecap="round"/>' +
+    '<rect x="28.5" y="50.5" width="19" height="13" rx="6" fill="url(#gSunglass)" stroke="#2B2547" stroke-width="1.8"/>' +
+    '<rect x="52.5" y="50.5" width="19" height="13" rx="6" fill="url(#gSunglass)" stroke="#2B2547" stroke-width="1.8"/>' +
+    '<path d="M47.5 54.5 Q50 52.6 52.5 54.5" stroke="#2B2547" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+    '<path d="M32.5 55.5 L37 52.8" stroke="#FFFFFF" stroke-width="1.7" opacity=".7" stroke-linecap="round"/>' +
+    '<path d="M56.5 55.5 L61 52.8" stroke="#FFFFFF" stroke-width="1.7" opacity=".7" stroke-linecap="round"/>' +
+  '</g>';
+}
+/* 점심/오후: 챙 넓은 모자 */
+function mzHatLayer() {
+  return '<g class="mz-outfit mz-hat">' +
+    '<ellipse cx="50" cy="38" rx="28" ry="4.5" fill="#5B3E8C" opacity=".14"/>' +
+    '<ellipse cx="50" cy="34" rx="37" ry="7" fill="url(#gHatBrim)" stroke="#D9A85A" stroke-width="1.4"/>' +
+    '<path d="M22 34.5 Q50 42.5 78 34.5" stroke="#FFF7DC" stroke-width="1.4" fill="none" opacity=".7" stroke-linecap="round"/>' +
+    '<path d="M26 34 C26 25 34 19.5 50 19.5 C66 19.5 74 25 74 34 Z" fill="url(#gHatCrown)" stroke="#D9A85A" stroke-width="1.4" stroke-linejoin="round"/>' +
+    '<path d="M27.3 34 L27.3 30.4 Q50 28.2 72.7 30.4 L72.7 34 Z" fill="#E8748E"/>' +
+    '<ellipse cx="67.5" cy="31.6" rx="3.2" ry="2.2" fill="#FF9DB3" stroke="#D95E7B" stroke-width=".8" transform="rotate(-18 67.5 31.6)"/>' +
+    '<ellipse cx="76.5" cy="31.6" rx="3.2" ry="2.2" fill="#FF9DB3" stroke="#D95E7B" stroke-width=".8" transform="rotate(18 76.5 31.6)"/>' +
+    '<circle cx="72" cy="31.6" r="1.9" fill="#FFC0CE" stroke="#D95E7B" stroke-width=".8"/>' +
+  '</g>';
+}
+
+function miniMozzi(cls) {
+  return mozziSVG({ cls: cls || 'mini-mozzi', armCls: 'mz-arm-static', sproutCls: 'mz-sprout-soft' });
+}
+
+function petReactFresh() { return !!(PET.reaction && (Date.now() - PET.reaction.at) < 1600); }
+
+function petBgArtHTML(id) {
+  if (id === 'tent') return '<svg viewBox="0 0 80 60" aria-hidden="true"><path d="M8 56 L40 8 L72 56 Z" fill="#FFB27A" stroke="#D98545" stroke-width="2.5" stroke-linejoin="round"/><path d="M40 8 L72 56 L40 56 Z" fill="#FFC99B"/><path d="M30 56 L40 36 L50 56 Z" fill="#B4572C"/><path d="M40 8 L40 2" stroke="#8A6B4A" stroke-width="2.5"/><path d="M40 2 L50 5 L40 8 Z" fill="#FF6F91"/></svg>';
+  if (id === 'house') return '<svg viewBox="0 0 80 84" aria-hidden="true"><rect x="12" y="34" width="56" height="46" rx="4" fill="#F2D3B4" stroke="#B98C63" stroke-width="2.5"/><path d="M6 38 L40 8 L74 38 Z" fill="#E8836B" stroke="#B4533D" stroke-width="2.5" stroke-linejoin="round"/><rect x="20" y="46" width="14" height="14" rx="2" fill="#9ED4F5" stroke="#5C9BC7" stroke-width="1.8"/><rect x="46" y="46" width="14" height="14" rx="2" fill="#9ED4F5" stroke="#5C9BC7" stroke-width="1.8"/><rect x="34" y="60" width="14" height="20" rx="2" fill="#C98A5A" stroke="#8B5C36" stroke-width="1.8"/><rect x="52" y="16" width="9" height="16" rx="2" fill="#C9856A" stroke="#9A5A45" stroke-width="1.8"/></svg>';
+  if (id === 'bike') return '<svg viewBox="0 0 80 54" aria-hidden="true"><circle cx="18" cy="36" r="13" fill="none" stroke="#5B4FD6" stroke-width="3.4"/><circle cx="62" cy="36" r="13" fill="none" stroke="#5B4FD6" stroke-width="3.4"/><path d="M18 36 L34 16 L56 16 L62 36 M34 16 L44 36 L18 36 M56 16 L50 8 L58 8" stroke="#FF7FA8" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="44" cy="36" r="4" fill="#FFD65C"/></svg>';
+  if (id === 'lamp') return '<svg viewBox="0 0 44 92" aria-hidden="true"><circle cx="22" cy="18" r="17" fill="#FFE27A" opacity=".3"/><rect x="19" y="26" width="6" height="62" rx="3" fill="#7A6AA8"/><path d="M8 90 H36" stroke="#7A6AA8" stroke-width="5" stroke-linecap="round"/><path d="M10 26 H34 L38 10 H6 Z" fill="#FFF2A8" stroke="#E0A82E" stroke-width="2.2" stroke-linejoin="round"/><path d="M6 10 H38" stroke="#E0A82E" stroke-width="3" stroke-linecap="round"/></svg>';
+  if (id === 'cat') return '<svg viewBox="0 0 48 44" aria-hidden="true"><ellipse cx="24" cy="28" rx="16" ry="13" fill="#FFF3E2" stroke="#D9B48A" stroke-width="2.2"/><path d="M10 19 L8 7 L18 14 Z" fill="#FFF3E2" stroke="#D9B48A" stroke-width="2.2" stroke-linejoin="round"/><path d="M38 19 L40 7 L30 14 Z" fill="#FFF3E2" stroke="#D9B48A" stroke-width="2.2" stroke-linejoin="round"/><circle cx="18" cy="26" r="2" fill="#4A3A3D"/><circle cx="30" cy="26" r="2" fill="#4A3A3D"/><path d="M21 31 Q24 33.4 27 31" stroke="#4A3A3D" stroke-width="1.8" fill="none" stroke-linecap="round"/><ellipse cx="13" cy="30" rx="2.6" ry="1.6" fill="#FFB1C8" opacity=".8"/><ellipse cx="35" cy="30" rx="2.6" ry="1.6" fill="#FFB1C8" opacity=".8"/></svg>';
+  if (id === 'sakura') return '<svg viewBox="0 0 80 90" aria-hidden="true"><path d="M36 88 Q38 62 40 48 L44 48 Q46 66 48 88 Z" fill="#9A6B4A" stroke="#6F4A30" stroke-width="2"/><path d="M40 52 L24 38 M42 50 L58 38" stroke="#6F4A30" stroke-width="3.4" stroke-linecap="round"/><circle cx="26" cy="34" r="15" fill="#FFC2DA" stroke="#F08FB8" stroke-width="2"/><circle cx="54" cy="32" r="16" fill="#FFD0E4" stroke="#F08FB8" stroke-width="2"/><circle cx="40" cy="22" r="15" fill="#FFB7D4" stroke="#F08FB8" stroke-width="2"/><circle cx="30" cy="30" r="1.8" fill="#fff"/><circle cx="50" cy="24" r="1.8" fill="#fff"/><circle cx="44" cy="38" r="1.6" fill="#fff"/></svg>';
+  if (id === 'rainbow') return '<svg viewBox="0 0 96 56" aria-hidden="true"><path d="M8 54 A40 40 0 0 1 88 54" fill="none" stroke="#FF8A8A" stroke-width="6"/><path d="M14 54 A34 34 0 0 1 82 54" fill="none" stroke="#FFC46B" stroke-width="6"/><path d="M20 54 A28 28 0 0 1 76 54" fill="none" stroke="#FFE27A" stroke-width="6"/><path d="M26 54 A22 22 0 0 1 70 54" fill="none" stroke="#8CD8A8" stroke-width="6"/><path d="M32 54 A16 16 0 0 1 64 54" fill="none" stroke="#8FCBFF" stroke-width="6"/><path d="M38 54 A10 10 0 0 1 58 54" fill="none" stroke="#B8A4F0" stroke-width="6"/></svg>';
+  if (id === 'campfire') return '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M14 50 L46 56 M46 50 L14 56" stroke="#8A5A2B" stroke-width="5" stroke-linecap="round"/><path d="M30 8 Q42 22 38 34 Q42 44 30 48 Q18 44 22 34 Q18 22 30 8 Z" fill="#FF8A4C" stroke="#E05A1E" stroke-width="2"/><path d="M30 22 Q36 32 34 38 Q34 44 30 46 Q24 44 26 38 Q26 30 30 22 Z" fill="#FFE27A"/><circle cx="18" cy="20" r="1.8" fill="#FFD65C"/><circle cx="44" cy="14" r="1.6" fill="#FFD65C"/></svg>';
+  if (id === 'picnic') return '<svg viewBox="0 0 96 40" aria-hidden="true"><path d="M6 30 L30 12 L90 12 L66 30 Z" fill="#FFE0E8" stroke="#E8A0B8" stroke-width="2" stroke-linejoin="round"/><path d="M18 30 L42 12 M32 30 L56 12 M46 30 L70 12 M60 30 L84 12" stroke="#FFFFFF" stroke-width="2" opacity=".85"/><path d="M22 30 L8 38 L84 38 L90 30 Z" fill="#FFC2D4" stroke="#E8A0B8" stroke-width="2" stroke-linejoin="round"/><rect x="48" y="6" width="16" height="11" rx="3" fill="#E0A860" stroke="#A8791B" stroke-width="1.8"/><path d="M48 10 h16" stroke="#A8791B" stroke-width="1.6"/></svg>';
+  if (id === 'snowman') return '<svg viewBox="0 0 50 76" aria-hidden="true"><ellipse cx="25" cy="58" rx="17" ry="15" fill="#FFFFFF" stroke="#B8CBE8" stroke-width="2"/><circle cx="25" cy="30" r="12.5" fill="#FFFFFF" stroke="#B8CBE8" stroke-width="2"/><path d="M12 24 L25 6 L38 24 Z" fill="#5B8FF0" stroke="#3B6AD0" stroke-width="1.8" stroke-linejoin="round"/><circle cx="20.5" cy="29" r="1.6" fill="#3B4A7A"/><circle cx="29.5" cy="29" r="1.6" fill="#3B4A7A"/><path d="M25 32 L31 35 L25 36 Z" fill="#FF8A4C"/><circle cx="25" cy="52" r="1.8" fill="#3B4A7A"/><circle cx="25" cy="60" r="1.8" fill="#3B4A7A"/><path d="M8 40 L24 44" stroke="#8A6A4A" stroke-width="2.4" stroke-linecap="round"/><path d="M42 40 L26 44" stroke="#8A6A4A" stroke-width="2.4" stroke-linecap="round"/><path d="M18 22 h14" stroke="#E2574C" stroke-width="3" stroke-linecap="round"/></svg>';
+  return '';
+}
+
+/* ---------- 비밀 보물상자 (열기 전엔 내용 비밀 · 열면 짜잔! 공개 모달) ---------- */
+
+function petFriendSVG(id, cls) {
+  const o = '<svg viewBox="0 0 64 64" class="pp-svg' + (cls ? ' ' + cls : '') + '" aria-hidden="true" focusable="false">';
+  if (id === 'shiba') return o +
+    '<ellipse cx="32" cy="59" rx="15" ry="3.2" fill="#3A2A24" opacity=".14"/>' +
+    '<path d="M45 49 q10 2 12 -6 q1.6 -6 -4.5 -7 q-5 -.8 -6 4 q-.8 3.2 2.6 3.6" fill="none" stroke="#E0964E" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M45.6 49 q10 2 11.6 -6 q1.4 -5.4 -4 -6.4" fill="none" stroke="#F6C384" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>' +
+    '<ellipse cx="32" cy="48" rx="14" ry="11.5" fill="#EDA75F"/>' +
+    '<ellipse cx="32" cy="50.5" rx="8" ry="7.5" fill="#FFF4E3"/>' +
+    '<ellipse cx="25.5" cy="56.6" rx="4.6" ry="3" fill="#FFF4E3" stroke="#E5B78D" stroke-width=".8"/>' +
+    '<ellipse cx="38.5" cy="56.6" rx="4.6" ry="3" fill="#FFF4E3" stroke="#E5B78D" stroke-width=".8"/>' +
+    '<path d="M17.5 24 L14.6 8.4 Q14.2 6.4 16.2 7.2 L29 14.2 Z" fill="#E79E55" stroke="#C9803B" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M46.5 24 L49.4 8.4 Q49.8 6.4 47.8 7.2 L35 14.2 Z" fill="#E79E55" stroke="#C9803B" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M19 20 L18 11.8 L25.6 15.6 Z" fill="#FFD7D9"/><path d="M45 20 L46 11.8 L38.4 15.6 Z" fill="#FFD7D9"/>' +
+    '<circle cx="32" cy="31" r="16" fill="#F2AF66"/>' +
+    '<path d="M17 33 Q22 31 25 34.5 Q27 39 22.5 41.6 Q17.6 41 16.6 36.4 Z" fill="#FFF4E3"/>' +
+    '<path d="M47 33 Q42 31 39 34.5 Q37 39 41.5 41.6 Q46.4 41 47.4 36.4 Z" fill="#FFF4E3"/>' +
+    '<ellipse cx="32" cy="36.6" rx="8.6" ry="6.8" fill="#FFF4E3"/>' +
+    '<ellipse cx="25.6" cy="24.4" rx="2.5" ry="1.7" fill="#FFF1DC"/><ellipse cx="38.4" cy="24.4" rx="2.5" ry="1.7" fill="#FFF1DC"/>' +
+    '<circle cx="25.6" cy="30.4" r="2.7" fill="#3A2A24"/><circle cx="26.5" cy="29.4" r=".95" fill="#fff"/>' +
+    '<circle cx="38.4" cy="30.4" r="2.7" fill="#3A2A24"/><circle cx="39.3" cy="29.4" r=".95" fill="#fff"/>' +
+    '<ellipse cx="32" cy="34.8" rx="2.3" ry="1.7" fill="#3A2A24"/>' +
+    '<path d="M32 36.6 q-2.6 2.6 -5 .2 M32 36.6 q2.6 2.6 5 .2" fill="none" stroke="#3A2A24" stroke-width="1.35" stroke-linecap="round"/>' +
+    '<ellipse cx="20.2" cy="35.6" rx="3" ry="1.9" fill="#FF9DB5" opacity=".62"/><ellipse cx="43.8" cy="35.6" rx="3" ry="1.9" fill="#FF9DB5" opacity=".62"/>' +
+  '</svg>';
+  if (id === 'cat') return o +
+    '<ellipse cx="32" cy="59" rx="15" ry="3.2" fill="#3A2A24" opacity=".12"/>' +
+    '<path d="M45 50 q11 1.5 11.4 -7.5 q.2 -5.4 -4.6 -5.6" fill="none" stroke="#F3B04E" stroke-width="5.6" stroke-linecap="round"/>' +
+    '<path d="M51.5 43.5 l3.6 1.6 M52.6 38.2 l3.4 .4" stroke="#D98A2B" stroke-width="2.2" stroke-linecap="round"/>' +
+    '<ellipse cx="32" cy="48" rx="13.4" ry="11.4" fill="#F7B954"/>' +
+    '<ellipse cx="32" cy="50.6" rx="7.6" ry="7.2" fill="#FFF7E6"/>' +
+    '<ellipse cx="25.8" cy="56.5" rx="4.4" ry="3" fill="#FFF7E6" stroke="#E8C79A" stroke-width=".8"/>' +
+    '<ellipse cx="38.2" cy="56.5" rx="4.4" ry="3" fill="#FFF7E6" stroke="#E8C79A" stroke-width=".8"/>' +
+    '<path d="M17.4 24 L13.8 9.4 Q13.4 7.2 15.4 8 L28.6 14.6 Z" fill="#F5B24C" stroke="#D18B2E" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M46.6 24 L50.2 9.4 Q50.6 7.2 48.6 8 L35.4 14.6 Z" fill="#F5B24C" stroke="#D18B2E" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M18.8 19.6 L17.8 12.4 L25.2 15.8 Z" fill="#FFD2D8"/><path d="M45.2 19.6 L46.2 12.4 L38.8 15.8 Z" fill="#FFD2D8"/>' +
+    '<circle cx="32" cy="31" r="16" fill="#F8BC5B"/>' +
+    '<path d="M28.2 18.6 l.7 4.6 M32 16.8 l0 5.4 M35.8 18.6 l-.7 4.6" stroke="#D98A2B" stroke-width="2.1" stroke-linecap="round"/>' +
+    '<path d="M16.6 30.4 l3.8 .4 M17.4 34.4 l3.6 .9 M47.4 30.4 l-3.8 .4 M46.6 34.4 l-3.6 .9" stroke="#D98A2B" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<ellipse cx="32" cy="37" rx="8.4" ry="6.4" fill="#FFF7E6"/>' +
+    '<circle cx="25.4" cy="30.4" r="2.8" fill="#3A2A24"/><circle cx="26.3" cy="29.3" r="1" fill="#fff"/>' +
+    '<circle cx="38.6" cy="30.4" r="2.8" fill="#3A2A24"/><circle cx="39.5" cy="29.3" r="1" fill="#fff"/>' +
+    '<path d="M30.2 34.6 L33.8 34.6 L32 36.7 Z" fill="#FF8FA8" stroke="#E56E8C" stroke-width=".7" stroke-linejoin="round"/>' +
+    '<path d="M32 36.8 q-2.4 2.4 -4.6 .4 M32 36.8 q2.4 2.4 4.6 .4" fill="none" stroke="#3A2A24" stroke-width="1.3" stroke-linecap="round"/>' +
+    '<path d="M10.6 32.6 L17 34 M10.4 37.2 L16.8 36.6 M53.4 32.6 L47 34 M53.6 37.2 L47.2 36.6" stroke="#FFF7E6" stroke-width="1.5" stroke-linecap="round" opacity=".95"/>' +
+    '<ellipse cx="21.4" cy="36.2" rx="2.8" ry="1.8" fill="#FF9DB5" opacity=".6"/><ellipse cx="42.6" cy="36.2" rx="2.8" ry="1.8" fill="#FF9DB5" opacity=".6"/>' +
+  '</svg>';
+  if (id === 'hamster') return o +
+    '<ellipse cx="32" cy="59" rx="16" ry="3.2" fill="#3A2A24" opacity=".14"/>' +
+    '<circle cx="16.6" cy="19.4" r="5.6" fill="#EBB867" stroke="#C89443" stroke-width="1.5"/><circle cx="47.4" cy="19.4" r="5.6" fill="#EBB867" stroke="#C89443" stroke-width="1.5"/>' +
+    '<circle cx="16.6" cy="19.4" r="2.8" fill="#FFD0D2"/><circle cx="47.4" cy="19.4" r="2.8" fill="#FFD0D2"/>' +
+    '<ellipse cx="32" cy="38.5" rx="20.5" ry="18.5" fill="#F6CE82"/>' +
+    '<ellipse cx="32" cy="43" rx="14.5" ry="12.6" fill="#FFF6E2"/>' +
+    '<circle cx="16.6" cy="40.4" r="7.6" fill="#FBE1A8" stroke="#E9C078" stroke-width="1.2"/><circle cx="47.4" cy="40.4" r="7.6" fill="#FBE1A8" stroke="#E9C078" stroke-width="1.2"/>' +
+    '<circle cx="25" cy="34" r="2.9" fill="#3A2A24"/><circle cx="26" cy="32.8" r="1.05" fill="#fff"/>' +
+    '<circle cx="39" cy="34" r="2.9" fill="#3A2A24"/><circle cx="40" cy="32.8" r="1.05" fill="#fff"/>' +
+    '<ellipse cx="32" cy="38.2" rx="2" ry="1.5" fill="#FF8FA8"/>' +
+    '<path d="M32 39.8 q-2.2 2.2 -4.2 .4 M32 39.8 q2.2 2.2 4.2 .4" fill="none" stroke="#3A2A24" stroke-width="1.3" stroke-linecap="round"/>' +
+    '<ellipse cx="18.4" cy="38.6" rx="3" ry="2" fill="#FF9DB5" opacity=".6"/><ellipse cx="45.6" cy="38.6" rx="3" ry="2" fill="#FF9DB5" opacity=".6"/>' +
+    '<ellipse cx="24.6" cy="48.6" rx="4" ry="3.2" fill="#FBE1A8" stroke="#E9C078" stroke-width="1"/><ellipse cx="39.4" cy="48.6" rx="4" ry="3.2" fill="#FBE1A8" stroke="#E9C078" stroke-width="1"/>' +
+    '<g transform="rotate(-18 32 47.6)"><ellipse cx="32" cy="47.6" rx="4.4" ry="6.2" fill="#6E4A2C"/><path d="M32 42.6 v10 M28.4 47.6 h7.2" stroke="#F1DEC2" stroke-width="1.5" stroke-linecap="round" opacity=".9"/></g>' +
+    '<ellipse cx="25.4" cy="57.4" rx="4.4" ry="2.6" fill="#FBE1A8" stroke="#E9C078" stroke-width=".9"/><ellipse cx="38.6" cy="57.4" rx="4.4" ry="2.6" fill="#FBE1A8" stroke="#E9C078" stroke-width=".9"/>' +
+  '</svg>';
+  if (id === 'bunny') return o +
+    '<ellipse cx="32" cy="59" rx="14.4" ry="3.2" fill="#3A2A24" opacity=".1"/>' +
+    '<g transform="rotate(-12 18.6 20)"><ellipse cx="18.6" cy="20" rx="6" ry="15.4" fill="#FFFFFF" stroke="#C9D4E8" stroke-width="1.6"/><ellipse cx="18.6" cy="21.4" rx="2.9" ry="10.6" fill="#FFC9D9"/></g>' +
+    '<g transform="rotate(14 45.4 20.6)"><ellipse cx="45.4" cy="20.6" rx="6" ry="15" fill="#FFFFFF" stroke="#C9D4E8" stroke-width="1.6"/><ellipse cx="45.4" cy="22" rx="2.9" ry="10.2" fill="#FFC9D9"/></g>' +
+    '<circle cx="18.4" cy="50" r="4.6" fill="#FFFFFF" stroke="#C9D4E8" stroke-width="1.4"/>' +
+    '<ellipse cx="32" cy="48" rx="13.6" ry="11.6" fill="#FFFFFF" stroke="#C9D4E8" stroke-width="1.6"/>' +
+    '<ellipse cx="32" cy="50" rx="7.4" ry="6.6" fill="#FFF3F7"/>' +
+    '<ellipse cx="25.6" cy="56.4" rx="4.6" ry="3.1" fill="#FFFFFF" stroke="#C9D4E8" stroke-width="1.3"/><ellipse cx="38.4" cy="56.4" rx="4.6" ry="3.1" fill="#FFFFFF" stroke="#C9D4E8" stroke-width="1.3"/>' +
+    '<circle cx="32" cy="32" r="16.4" fill="#FFFFFF" stroke="#C9D4E8" stroke-width="1.6"/>' +
+    '<circle cx="25.2" cy="32.4" r="2.8" fill="#3A3040"/><circle cx="26.2" cy="31.2" r="1" fill="#fff"/>' +
+    '<circle cx="38.8" cy="32.4" r="2.8" fill="#3A3040"/><circle cx="39.8" cy="31.2" r="1" fill="#fff"/>' +
+    '<path d="M30.4 36.2 Q32 34.8 33.6 36.2 Q33.2 38 32 38.6 Q30.8 38 30.4 36.2 Z" fill="#FF8FA8"/>' +
+    '<path d="M32 38.6 q-2.4 2.4 -4.4 .4 M32 38.6 q2.4 2.4 4.4 .4" fill="none" stroke="#5A4A5E" stroke-width="1.25" stroke-linecap="round"/>' +
+    '<ellipse cx="20.4" cy="37" rx="3" ry="1.9" fill="#FFB3C7" opacity=".72"/><ellipse cx="43.6" cy="37" rx="3" ry="1.9" fill="#FFB3C7" opacity=".72"/>' +
+  '</svg>';
+  if (id === 'raccoon') return o +
+    '<ellipse cx="32" cy="59" rx="15" ry="3.2" fill="#3A2A24" opacity=".14"/>' +
+    '<path d="M44.6 50 q11.6 .6 11.6 -8 q0 -6 -5.6 -5.8" fill="none" stroke="#98A3B5" stroke-width="6.4" stroke-linecap="round"/>' +
+    '<path d="M44.6 50 q11.6 .6 11.6 -8 q0 -6 -5.6 -5.8" fill="none" stroke="#4B5568" stroke-width="6.4" stroke-linecap="butt" stroke-dasharray="3.4 4.6" stroke-dashoffset="1.4"/>' +
+    '<ellipse cx="32" cy="48" rx="14" ry="11.6" fill="#8E99AB"/>' +
+    '<ellipse cx="32" cy="50.4" rx="7.8" ry="7.2" fill="#D5DCE7"/>' +
+    '<ellipse cx="25.6" cy="56.5" rx="4.5" ry="3" fill="#D5DCE7" stroke="#98A3B5" stroke-width=".8"/><ellipse cx="38.4" cy="56.5" rx="4.5" ry="3" fill="#D5DCE7" stroke="#98A3B5" stroke-width=".8"/>' +
+    '<path d="M17.6 24 L15 10 Q14.8 8 16.6 8.8 L28.4 14.8 Z" fill="#8E99AB" stroke="#5F6A7C" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M46.4 24 L49 10 Q49.2 8 47.4 8.8 L35.6 14.8 Z" fill="#8E99AB" stroke="#5F6A7C" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M18.8 19.6 L17.8 12.4 L24.4 15.4 Z" fill="#E7EBF2"/><path d="M45.2 19.6 L46.2 12.4 L39.6 15.4 Z" fill="#E7EBF2"/>' +
+    '<circle cx="32" cy="31.6" r="16.2" fill="#9BA6B8"/>' +
+    '<path d="M18 24.4 Q23 19 29.4 23 Q24.4 24.4 18 24.4 Z" fill="#F2F5FA"/><path d="M46 24.4 Q41 19 34.6 23 Q39.6 24.4 46 24.4 Z" fill="#F2F5FA"/>' +
+    '<path d="M15.2 30.4 Q20 24.6 27.6 27.6 Q32 29.6 36.4 27.6 Q44 24.6 48.8 30.4 Q46.8 38 39.6 38.4 Q34.4 38.4 32 35.2 Q29.6 38.4 24.4 38.4 Q17.2 38 15.2 30.4 Z" fill="#3E4758"/>' +
+    '<ellipse cx="32" cy="40.4" rx="8.6" ry="6.2" fill="#F2F5FA"/>' +
+    '<circle cx="24.8" cy="31.6" r="2.5" fill="#F2F5FA"/><circle cx="25.4" cy="31.8" r="1.5" fill="#20242E"/><circle cx="25.9" cy="31.1" r=".5" fill="#fff"/>' +
+    '<circle cx="39.2" cy="31.6" r="2.5" fill="#F2F5FA"/><circle cx="39.8" cy="31.8" r="1.5" fill="#20242E"/><circle cx="40.3" cy="31.1" r=".5" fill="#fff"/>' +
+    '<ellipse cx="32" cy="38.8" rx="2.3" ry="1.7" fill="#2A2F3A"/>' +
+    '<path d="M32 40.6 q-2.4 2.4 -4.4 .4 M32 40.6 q2.4 2.4 4.4 .4" fill="none" stroke="#2A2F3A" stroke-width="1.3" stroke-linecap="round"/>' +
+    '<ellipse cx="18.6" cy="39" rx="2.8" ry="1.7" fill="#FF9DB5" opacity=".55"/><ellipse cx="45.4" cy="39" rx="2.8" ry="1.7" fill="#FF9DB5" opacity=".55"/>' +
+  '</svg>';
+  if (id === 'fennec') return o +
+    '<ellipse cx="32" cy="59" rx="13.6" ry="3.1" fill="#3A2A24" opacity=".12"/>' +
+    '<path d="M44.6 52 Q58 50 56.4 39.4 Q55.4 33.6 50 35.4 Q46.4 37 48.6 42 Q49.4 45 46.4 46.4 Z" fill="#F6D6A2" stroke="#DDB67C" stroke-width="1.4" stroke-linejoin="round"/>' +
+    '<path d="M56.4 39.4 Q55.4 33.6 50 35.4 Q47.4 36.6 47.8 40" fill="none" stroke="#FFFBF2" stroke-width="3.2" stroke-linecap="round"/>' +
+    '<path d="M21.4 23 L5 4.6 Q3.2 3 3.6 6 Q4.6 17.6 13.4 27.4 Z" fill="#F8DBA9" stroke="#D8B27B" stroke-width="1.6" stroke-linejoin="round"/>' +
+    '<path d="M42.6 23 L59 4.6 Q60.8 3 60.4 6 Q59.4 17.6 50.6 27.4 Z" fill="#F8DBA9" stroke="#D8B27B" stroke-width="1.6" stroke-linejoin="round"/>' +
+    '<path d="M19.4 21.4 L8.4 8.6 Q8.2 15.6 14 22.6 Z" fill="#FFD4CC"/><path d="M44.6 21.4 L55.6 8.6 Q55.8 15.6 50 22.6 Z" fill="#FFD4CC"/>' +
+    '<ellipse cx="32" cy="49" rx="11.6" ry="9.8" fill="#F4D0A0"/>' +
+    '<ellipse cx="32" cy="51" rx="6.2" ry="5.8" fill="#FFFBF2"/>' +
+    '<ellipse cx="26.4" cy="56.8" rx="4.2" ry="2.8" fill="#FFFBF2" stroke="#E0C090" stroke-width=".8"/><ellipse cx="37.6" cy="56.8" rx="4.2" ry="2.8" fill="#FFFBF2" stroke="#E0C090" stroke-width=".8"/>' +
+    '<circle cx="32" cy="32.4" r="14.6" fill="#F9DEB0"/>' +
+    '<path d="M32 24.4 Q44.4 28.6 44.6 36.6 Q42.6 44.6 32 44.2 Q21.4 44.6 19.4 36.6 Q19.6 28.6 32 24.4 Z" fill="#FFFBF2"/>' +
+    '<circle cx="25.4" cy="32.6" r="2.8" fill="#3C2C26"/><circle cx="26.3" cy="31.5" r="1" fill="#fff"/>' +
+    '<circle cx="38.6" cy="32.6" r="2.8" fill="#3C2C26"/><circle cx="39.5" cy="31.5" r="1" fill="#fff"/>' +
+    '<ellipse cx="32" cy="37" rx="2.2" ry="1.6" fill="#3C2C26"/>' +
+    '<path d="M32 38.8 q-2.3 2.3 -4.3 .3 M32 38.8 q2.3 2.3 4.3 .3" fill="none" stroke="#3C2C26" stroke-width="1.3" stroke-linecap="round"/>' +
+    '<ellipse cx="21" cy="38.4" rx="2.8" ry="1.8" fill="#FF9DB5" opacity=".6"/><ellipse cx="43" cy="38.4" rx="2.8" ry="1.8" fill="#FF9DB5" opacity=".6"/>' +
+    '<path d="M29 19.6 q3 -3 6 0 q-3 -1.4 -6 0 Z" fill="#FFFBF2"/>' +
+  '</svg>';
+  if (id === 'penguin') return o +
+    '<ellipse cx="32" cy="59.4" rx="14.6" ry="3.1" fill="#3A2A24" opacity=".14"/>' +
+    '<ellipse cx="13.4" cy="43" rx="4.6" ry="9.6" transform="rotate(22 13.4 43)" fill="#2D3B61"/>' +
+    '<ellipse cx="50.6" cy="43" rx="4.6" ry="9.6" transform="rotate(-22 50.6 43)" fill="#2D3B61"/>' +
+    '<ellipse cx="25.4" cy="58.2" rx="5" ry="2.8" fill="#FFA24A" stroke="#E07B1E" stroke-width=".9"/><ellipse cx="38.6" cy="58.2" rx="5" ry="2.8" fill="#FFA24A" stroke="#E07B1E" stroke-width=".9"/>' +
+    '<ellipse cx="32" cy="39.6" rx="17.4" ry="20.4" fill="#2E3C63"/>' +
+    '<ellipse cx="32" cy="44.4" rx="11.8" ry="14.6" fill="#FFFFFF"/>' +
+    '<path d="M32 20.6 Q41.6 21.6 42 31.6 Q41.6 38.4 32 38.6 Q22.4 38.4 22 31.6 Q22.4 21.6 32 20.6 Z" fill="#FFFFFF"/>' +
+    '<circle cx="26.6" cy="30.4" r="2.5" fill="#2A2F3F"/><circle cx="27.4" cy="29.4" r=".9" fill="#fff"/>' +
+    '<circle cx="37.4" cy="30.4" r="2.5" fill="#2A2F3F"/><circle cx="38.2" cy="29.4" r=".9" fill="#fff"/>' +
+    '<path d="M27.6 33.8 L36.4 33.8 L32 39.4 Z" fill="#FFA24A" stroke="#E07B1E" stroke-width="1.1" stroke-linejoin="round"/>' +
+    '<ellipse cx="22.6" cy="35.6" rx="2.6" ry="1.7" fill="#FF9DB5" opacity=".68"/><ellipse cx="41.4" cy="35.6" rx="2.6" ry="1.7" fill="#FF9DB5" opacity=".68"/>' +
+    '<path d="M17.6 41.4 Q32 47.6 46.4 41.4 L46.2 46.2 Q32 52.6 17.8 46.2 Z" fill="#FF6B6B" stroke="#E04B4B" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<path d="M29.4 46.8 l.6 4 M35 46.6 l-.4 4" stroke="#FFE27A" stroke-width="2" stroke-linecap="round" opacity=".95"/>' +
+    '<path d="M39.4 46 Q44.4 45.6 45.4 47.4 L47.6 55.4 Q46.6 57.6 44.4 56.6 L40.4 47.6 Z" fill="#FF6B6B" stroke="#E04B4B" stroke-width="1.1" stroke-linejoin="round"/>' +
+    '<path d="M42.4 50.4 l3.4 -.8" stroke="#FFE27A" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<path d="M31 19.6 q1 -3.4 3.4 -4.4 q-.6 2.4 .8 4.2" fill="#2E3C63"/>' +
+  '</svg>';
+  if (id === 'momonga') return o +
+    '<ellipse cx="32" cy="59.4" rx="14" ry="3" fill="#3A2A24" opacity=".12"/>' +
+    '<path d="M18.4 41.4 Q6.4 43.6 6.6 51.4 Q13.4 52.6 19.6 48.6 Z" fill="#E9E1FF" stroke="#C9BBF2" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<path d="M45.6 41.4 Q57.6 43.6 57.4 51.4 Q50.6 52.6 44.4 48.6 Z" fill="#E9E1FF" stroke="#C9BBF2" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<path d="M44.6 49 Q58.4 52.6 57.4 40.6 Q56.6 30.4 48 32.6 Q43.4 34.2 45.4 39 Q47 42.4 50.4 41" fill="none" stroke="#EFE9FA" stroke-width="7.6" stroke-linecap="round"/>' +
+    '<path d="M44.6 49 Q58.4 52.6 57.4 40.6 Q56.6 30.4 48 32.6" fill="none" stroke="#B9AAE0" stroke-width="2" stroke-linecap="round" opacity=".65"/>' +
+    '<ellipse cx="32" cy="47" rx="13" ry="11" fill="#FFFDF8" stroke="#E2D9EC" stroke-width="1.5"/>' +
+    '<ellipse cx="32" cy="49.6" rx="7.2" ry="6.8" fill="#FFF5EA"/>' +
+    '<ellipse cx="25.8" cy="56.2" rx="4.4" ry="2.9" fill="#FFFDF8" stroke="#E2D9EC" stroke-width="1.1"/><ellipse cx="38.2" cy="56.2" rx="4.4" ry="2.9" fill="#FFFDF8" stroke="#E2D9EC" stroke-width="1.1"/>' +
+    '<path d="M17.8 23.4 Q12.6 12.4 16.6 8.4 Q23.4 9 27.4 16.4 Z" fill="#FFFDF8" stroke="#E2D9EC" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M46.2 23.4 Q51.4 12.4 47.4 8.4 Q40.6 9 36.6 16.4 Z" fill="#FFFDF8" stroke="#E2D9EC" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<ellipse cx="19.6" cy="14.6" rx="2.6" ry="3" fill="#FFD2DC"/><ellipse cx="44.4" cy="14.6" rx="2.6" ry="3" fill="#FFD2DC"/>' +
+    '<circle cx="32" cy="31.4" r="16" fill="#FFFDF8" stroke="#E2D9EC" stroke-width="1.5"/>' +
+    '<circle cx="25.2" cy="31.2" r="4.4" fill="#332C44"/><circle cx="26.6" cy="29.4" r="1.75" fill="#fff"/><circle cx="24" cy="32.6" r=".8" fill="#fff"/>' +
+    '<circle cx="38.8" cy="31.2" r="4.4" fill="#332C44"/><circle cx="40.2" cy="29.4" r="1.75" fill="#fff"/><circle cx="37.6" cy="32.6" r=".8" fill="#fff"/>' +
+    '<path d="M30.6 36.4 Q32 35.2 33.4 36.4 Q33 38 32 38.4 Q31 38 30.6 36.4 Z" fill="#FF8FA8"/>' +
+    '<path d="M32 38.4 q-2.1 2.2 -4 .4 M32 38.4 q2.1 2.2 4 .4" fill="none" stroke="#5A4A5E" stroke-width="1.25" stroke-linecap="round"/>' +
+    '<ellipse cx="19.6" cy="36.4" rx="3.1" ry="2" fill="#FFB3C7" opacity=".68"/><ellipse cx="44.4" cy="36.4" rx="3.1" ry="2" fill="#FFB3C7" opacity=".68"/>' +
+    '<path d="M51.4 17.6 l1 2.6 l2.6 1 l-2.6 1 l-1 2.6 l-1 -2.6 l-2.6 -1 l2.6 -1 Z" fill="#FFE27A"/>' +
+  '</svg>';
+  return '';
+}
+
+function petPalNameHTML() {
+  const pal = (typeof petActiveFriend === 'function') ? petActiveFriend() : null;
+  return pal ? '<span class="mhd-pal">🐾 ' + esc(pal.name) + '</span>' : '';
+}
+
+/* ---------- 모찌의 집: 레벨별 진화하는 5채의 집 (인라인 SVG) ---------- */
+function petHouseSVG(lv) {
+  lv = Math.max(1, Math.min(10, Math.round(+lv || 1)));
+  const o = '<svg viewBox="0 0 120 132" class="dec-house-svg" aria-hidden="true" focusable="false">';
+  if (lv === 1) return o +
+    /* Lv.1 낡은 오두막 — 기운 판자벽 · 테이프 패치 · 울퉁불퉁 양철지붕 · 희미한 등불 */
+    '<ellipse cx="60" cy="124" rx="47" ry="7" fill="#07061A" opacity=".45"/>' +
+    '<g transform="rotate(-2 60 96)">' +
+      '<path d="M25 122 L23 68 L97 63 L99 122 Z" fill="#7E6049" stroke="#2E2018" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<path d="M25 82 L97 77 M25 98 L98 93 M25 112 L98 107" stroke="#5C4332" stroke-width="1.7" opacity=".85"/>' +
+      '<rect x="36" y="84" width="19" height="14" rx="2" fill="#A47D5A" stroke="#4B3526" stroke-width="1.7" transform="rotate(-4 45 91)"/>' +
+      '<rect x="60" y="109" width="16" height="11" rx="2" fill="#93704F" stroke="#4B3526" stroke-width="1.5" transform="rotate(-3 68 114)"/>' +
+      '<path d="M55 85 L66 82" stroke="#EFE5CC" stroke-width="4.5" stroke-linecap="round" opacity=".92"/>' +
+      '<path d="M59 90 l3 5 l-2 4 l3 4" stroke="#2E2018" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+      '<path d="M11 69 L28 38 L101 32 L110 65 L99 67 L25 72 Z" fill="#76829F" stroke="#31395C" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<path d="M33 45 L100 39 M28 55 L104 49 M24 64 L107 58" stroke="#59658A" stroke-width="1.8"/>' +
+      '<rect x="56" y="43" width="17" height="13" rx="2" fill="#A25C3E" stroke="#3F2A1E" stroke-width="1.5" transform="rotate(-5 64 49)"/>' +
+      '<circle cx="88" cy="44" r="2.4" fill="#8A5B3A" opacity=".8"/><circle cx="41" cy="60" r="2" fill="#8A5B3A" opacity=".7"/>' +
+      '<path d="M84 37 L86 21 L94 19 L93 35" fill="#66728F" stroke="#31395C" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<rect x="33" y="92" width="22" height="19" rx="3" fill="#241F38" stroke="#2E2018" stroke-width="2.4"/>' +
+      '<rect x="35.6" y="94.6" width="16.8" height="13.8" rx="1.8" fill="#D8A858" opacity=".74"/>' +
+      '<path d="M44 94.6 v13.8 M35.6 101.5 h16.8" stroke="#2E2018" stroke-width="1.8"/>' +
+      '<path d="M68 122 L67 96 Q79 90 91 95 L92 122 Z" fill="#65503E" stroke="#2E2018" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M68 107 L91 103" stroke="#2E2018" stroke-width="1.8"/>' +
+      '<circle cx="86" cy="109" r="2.2" fill="#E2BA6C"/>' +
+      '<path d="M70 99 L79 106 M79 99 L71 105" stroke="#EFE5CC" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>' +
+    '</g>' +
+    '<path d="M104 122 L105 86" stroke="#2E2018" stroke-width="3.2" stroke-linecap="round"/>' +
+    '<circle cx="105" cy="83" r="12" fill="#FFC56A" opacity=".2"/>' +
+    '<path d="M99 78 h12 l2 9 h-16 z" fill="#E3A64F" stroke="#3A2A1E" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M100 78 h10" stroke="#3A2A1E" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<path d="M15 122 q2 -6 5 -8 M20 122 q1 -5 4 -7 M108 122 q2 -5 4 -7" stroke="#5D7C5C" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+  '</svg>';
+  if (lv === 2) return o +
+    /* Lv.2 따뜻한 나무집 — 통나무 벽 · 기와지붕 · 돌굴뚝과 모닥 연기 · 노란 창문 */
+    '<ellipse cx="60" cy="124" rx="48" ry="7" fill="#07061A" opacity=".45"/>' +
+    '<rect x="78" y="30" width="15" height="30" rx="2" fill="#8F8AA6" stroke="#3C3856" stroke-width="2.2"/>' +
+    '<path d="M78 38 h15 M78 47 h15" stroke="#6B6684" stroke-width="1.6"/>' +
+    '<rect x="76" y="27" width="19" height="6" rx="2" fill="#A7A2BC" stroke="#3C3856" stroke-width="2"/>' +
+    '<circle cx="88" cy="20" r="6" fill="#FFF7EA" opacity=".38"/>' +
+    '<circle cx="96" cy="12" r="8" fill="#FFF7EA" opacity=".28"/>' +
+    '<circle cx="106" cy="6" r="5.5" fill="#FFF7EA" opacity=".2"/>' +
+    '<rect x="24" y="66" width="72" height="56" rx="3" fill="#C98F58" stroke="#5B3A22" stroke-width="2.6"/>' +
+    '<path d="M24 78 L96 78 M24 90 L96 90 M24 102 L96 102 M24 114 L96 114" stroke="#A46B3C" stroke-width="2"/>' +
+    '<circle cx="24" cy="78" r="3" fill="#8A572E"/><circle cx="96" cy="78" r="3" fill="#8A572E"/><circle cx="24" cy="102" r="3" fill="#8A572E"/><circle cx="96" cy="102" r="3" fill="#8A572E"/>' +
+    '<path d="M10 68 L60 26 L110 68 Q60 76 10 68 Z" fill="#B9573F" stroke="#5A2719" stroke-width="2.6" stroke-linejoin="round"/>' +
+    '<path d="M22 61 Q60 67 98 61 M35 50 Q60 54 85 50 M48 39 Q60 42 72 39" stroke="#8E3E2A" stroke-width="2" fill="none"/>' +
+    '<circle cx="42" cy="92" r="19" fill="#FFDD8A" opacity=".22"/>' +
+    '<rect x="31" y="80" width="24" height="24" rx="2.5" fill="#FFE28A" stroke="#5B3A22" stroke-width="2.4"/>' +
+    '<path d="M43 80 v24 M31 92 h24" stroke="#5B3A22" stroke-width="2"/>' +
+    '<path d="M66 122 L66 94 Q77 87 88 94 L88 122 Z" fill="#8A5A33" stroke="#4A2E1B" stroke-width="2.4"/>' +
+    '<circle cx="83" cy="108" r="2.2" fill="#FFD45C"/>' +
+    '<rect x="62" y="120" width="30" height="5" rx="2" fill="#A39AB8" stroke="#5B5471" stroke-width="1.4"/>' +
+    '<path d="M18 122 q2 -6 4 -8 M23 122 q2 -4 4 -6" stroke="#5D7C5C" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+  '</svg>';
+  if (lv === 3) return o +
+    /* Lv.3 벽돌 2층집 — 붉은 벽돌 · 청와 기와지붕 · 줄무늬 차양 · 꽃상자 */
+    '<ellipse cx="60" cy="125" rx="52" ry="7" fill="#07061A" opacity=".45"/>' +
+    '<rect x="24" y="30" width="13" height="26" rx="2" fill="#9A5546" stroke="#4E261E" stroke-width="2.2"/>' +
+    '<rect x="22" y="27" width="17" height="5" rx="2" fill="#B96D5A" stroke="#4E261E" stroke-width="2"/>' +
+    '<rect x="26" y="46" width="70" height="76" rx="3" fill="#C4614A" stroke="#5A2B21" stroke-width="2.6"/>' +
+    '<path d="M26 58 h70 M26 70 h70 M26 82 h70 M26 94 h70 M26 106 h70" stroke="#9E4534" stroke-width="1.6"/>' +
+    '<path d="M40 46 v12 M56 46 v12 M72 46 v12 M88 46 v12 M33 58 v12 M49 58 v12 M65 58 v12 M81 58 v12 M40 70 v12 M56 70 v12 M72 70 v12 M88 70 v12 M33 82 v12 M49 82 v12 M65 82 v12 M81 82 v12 M40 94 v12 M56 94 v12 M72 94 v12 M88 94 v12 M33 106 v16 M49 106 v16 M65 106 v16 M81 106 v16" stroke="#9E4534" stroke-width="1.1" opacity=".8"/>' +
+    '<path d="M26 48 v72 M96 48 v72" stroke="#F6E9DC" stroke-width="3.2" stroke-linecap="round" opacity=".9"/>' +
+    '<path d="M10 50 L61 16 L112 50 Z" fill="#4F5E92" stroke="#242D55" stroke-width="2.6" stroke-linejoin="round"/>' +
+    '<path d="M24 43 Q61 37 98 43 M36 34 Q61 29 86 34" stroke="#3B4877" stroke-width="2" fill="none"/>' +
+    '<path d="M10 50 H112" stroke="#F6E9DC" stroke-width="3.5" stroke-linecap="round"/>' +
+    '<circle cx="42" cy="60" r="13" fill="#FFDE8A" opacity=".18"/>' +
+    '<rect x="35" y="53" width="15" height="16" rx="2" fill="#FFE48C" stroke="#F6E9DC" stroke-width="2"/>' +
+    '<path d="M42.5 53 v16 M35 61 h15" stroke="#5A2B21" stroke-width="1.3"/>' +
+    '<rect x="72" y="53" width="15" height="16" rx="2" fill="#FFE48C" stroke="#F6E9DC" stroke-width="2"/>' +
+    '<path d="M79.5 53 v16 M72 61 h15" stroke="#5A2B21" stroke-width="1.3"/>' +
+    '<path d="M28 84 L96 84 L100 96 L24 96 Z" fill="#FFF3E6" stroke="#5A2B21" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M36 84 L33 96 M48 84 L46 96 M60 84 L60 96 M72 84 L74 96 M84 84 L87 96 M93 84 L96 96" stroke="#FF7FA8" stroke-width="5"/>' +
+    '<path d="M24 96 L100 96" stroke="#5A2B21" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<rect x="34" y="101" width="18" height="15" rx="2" fill="#FFE9A8" stroke="#5A2B21" stroke-width="2.2"/>' +
+    '<path d="M43 101 v15 M34 108.5 h18" stroke="#5A2B21" stroke-width="1.4"/>' +
+    '<rect x="32" y="116" width="22" height="6" rx="2" fill="#7A5236" stroke="#3E2717" stroke-width="1.6"/>' +
+    '<circle cx="37" cy="114" r="3" fill="#FF8FAE"/><circle cx="43" cy="113" r="3" fill="#FFE27A"/><circle cx="49" cy="114" r="3" fill="#FF8FAE"/>' +
+    '<path d="M68 122 L68 102 Q78 97 88 102 L88 122 Z" fill="#3F7A5C" stroke="#1F4A35" stroke-width="2.2"/>' +
+    '<circle cx="83" cy="112" r="2" fill="#FFD45C"/>' +
+    '<rect x="64" y="120" width="28" height="5" rx="2" fill="#A39AB8" stroke="#5B5471" stroke-width="1.4"/>' +
+  '</svg>';
+  if (lv === 4) return o +
+    /* Lv.4 유리 테라스 빌라 — 큰 유리창 · 옥상 정원 나무 · 반짝 조명 · 발코니 난간 */
+    '<ellipse cx="60" cy="125" rx="52" ry="7" fill="#07061A" opacity=".45"/>' +
+    '<rect x="18" y="78" width="84" height="44" rx="3" fill="#EDE3D2" stroke="#6C6488" stroke-width="2.4"/>' +
+    '<rect x="26" y="44" width="68" height="34" rx="3" fill="#F7EFE0" stroke="#6C6488" stroke-width="2.4"/>' +
+    '<rect x="18" y="38" width="84" height="7" rx="2.5" fill="#5B5A86" stroke="#2C2B4A" stroke-width="2"/>' +
+    '<rect x="34" y="32" width="26" height="7" rx="2" fill="#7C5A3F" stroke="#3A2718" stroke-width="1.6"/>' +
+    '<path d="M41 32 v-8 M52 32 v-11" stroke="#5C4330" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<circle cx="41" cy="20" r="8" fill="#69B36B" stroke="#2F6B3B" stroke-width="1.8"/>' +
+    '<circle cx="52" cy="15" r="9.5" fill="#7CC77A" stroke="#2F6B3B" stroke-width="1.8"/>' +
+    '<circle cx="39" cy="19" r="1.6" fill="#FFF2B0"/><circle cx="54" cy="13" r="1.6" fill="#FFF2B0"/>' +
+    '<path d="M66 38 v-9 M74 38 v-9 M82 38 v-9 M90 38 v-9 M98 38 v-9 M66 32 h32" stroke="#8F87C2" stroke-width="2" stroke-linecap="round"/>' +
+    '<rect x="31" y="49" width="26" height="24" rx="2" fill="#FFE9A8" stroke="#6C6488" stroke-width="1.8"/>' +
+    '<path d="M44 49 v24 M31 61 h26" stroke="#6C6488" stroke-width="1.5"/>' +
+    '<rect x="63" y="49" width="26" height="24" rx="2" fill="#BFE6FF" fill-opacity=".9" stroke="#6C6488" stroke-width="1.8"/>' +
+    '<path d="M76 49 v24 M63 61 h26" stroke="#6C6488" stroke-width="1.5"/>' +
+    '<path d="M65 71 L72 49 L78 49 L71 71 Z" fill="#FFFFFF" opacity=".28"/>' +
+    '<path d="M20 45 Q40 53 60 46 Q80 39 100 47" stroke="#3B3758" stroke-width="1.4" fill="none"/>' +
+    '<circle cx="28" cy="49" r="3.6" fill="#FFF2A8" opacity=".25"/><circle cx="40" cy="51" r="3.6" fill="#FFC6DC" opacity=".25"/><circle cx="52" cy="49" r="3.6" fill="#FFF2A8" opacity=".25"/><circle cx="64" cy="46" r="3.6" fill="#B8F0D0" opacity=".25"/><circle cx="76" cy="44" r="3.6" fill="#FFF2A8" opacity=".25"/><circle cx="88" cy="45" r="3.6" fill="#FFC6DC" opacity=".25"/><circle cx="98" cy="47" r="3.6" fill="#FFF2A8" opacity=".25"/>' +
+    '<circle cx="28" cy="49" r="2" fill="#FFF2A8"/><circle cx="40" cy="51" r="2" fill="#FFC6DC"/><circle cx="52" cy="49" r="2" fill="#FFF2A8"/><circle cx="64" cy="46" r="2" fill="#B8F0D0"/><circle cx="76" cy="44" r="2" fill="#FFF2A8"/><circle cx="88" cy="45" r="2" fill="#FFC6DC"/><circle cx="98" cy="47" r="2" fill="#FFF2A8"/>' +
+    '<rect x="26" y="86" width="42" height="32" rx="2" fill="#FFE9A8" stroke="#6C6488" stroke-width="2"/>' +
+    '<path d="M47 86 v32 M26 102 h42" stroke="#6C6488" stroke-width="1.6"/>' +
+    '<path d="M29 116 L41 86 L48 86 L36 116 Z" fill="#FFFFFF" opacity=".26"/>' +
+    '<rect x="76" y="88" width="16" height="30" rx="2" fill="#7A5A3C" stroke="#3E2C1C" stroke-width="2"/>' +
+    '<circle cx="88" cy="104" r="1.8" fill="#FFD45C"/>' +
+    '<rect x="72" y="116" width="24" height="5" rx="2" fill="#A39AB8" stroke="#5B5471" stroke-width="1.4"/>' +
+    '<path d="M22 86 v-5 M34 86 v-5 M46 86 v-5 M58 86 v-5" stroke="#8F87C2" stroke-width="1.6" opacity=".9"/>' +
+  '</svg>';
+  if (lv === 5) return o +
+    /* Lv.5 남산 뷰 드림 하우스 — 황금 지붕 · 보랏빛 탑(터렛) · 아치형 발코니 · 작은 분수 · 별 반짝임 */
+    '<ellipse cx="60" cy="125" rx="54" ry="7" fill="#07061A" opacity=".5"/>' +
+    '<rect x="12" y="70" width="26" height="52" rx="3" fill="#F1E1BE" stroke="#6A4A1E" stroke-width="2.4"/>' +
+    '<rect x="82" y="70" width="26" height="52" rx="3" fill="#F1E1BE" stroke="#6A4A1E" stroke-width="2.4"/>' +
+    '<path d="M8 72 L25 52 L42 72 Z" fill="#F3C452" stroke="#8A5A16" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<path d="M78 72 L95 52 L112 72 Z" fill="#F3C452" stroke="#8A5A16" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<rect x="34" y="58" width="52" height="64" rx="3" fill="#FBF0D6" stroke="#6A4A1E" stroke-width="2.6"/>' +
+    '<rect x="32" y="56" width="56" height="7" rx="2.5" fill="#F3C452" stroke="#8A5A16" stroke-width="2"/>' +
+    '<rect x="46" y="24" width="28" height="34" rx="3" fill="#FBF0D6" stroke="#6A4A1E" stroke-width="2.4"/>' +
+    '<path d="M40 26 L60 4 L80 26 Z" fill="#7256D8" stroke="#33236E" stroke-width="2.4" stroke-linejoin="round"/>' +
+    '<path d="M40 26 H80" stroke="#F3C452" stroke-width="3.5" stroke-linecap="round"/>' +
+    '<path d="M60 4 v-2" stroke="#F3C452" stroke-width="2.2" stroke-linecap="round"/>' +
+    '<path d="M60 0.4 l3.6 2.5 l-3.6 2.5 l-3.6 -2.5 z" fill="#FFE27A" stroke="#C8921E" stroke-width="1.2"/>' +
+    '<circle cx="60" cy="40" r="11" fill="#FFE08A" opacity=".3"/>' +
+    '<circle cx="60" cy="40" r="7" fill="#FFE9A8" stroke="#6A4A1E" stroke-width="2"/>' +
+    '<path d="M60 33 v14 M53 40 h14" stroke="#6A4A1E" stroke-width="1.4"/>' +
+    '<path d="M44 92 Q44 74 60 74 Q76 74 76 92 Z" fill="#FFE9A8" stroke="#6A4A1E" stroke-width="2.2"/>' +
+    '<path d="M60 74 v18 M52 76 v16 M68 76 v16" stroke="#6A4A1E" stroke-width="1.2" opacity=".8"/>' +
+    '<rect x="40" y="94" width="40" height="7" rx="2" fill="#F3C452" stroke="#8A5A16" stroke-width="1.8"/>' +
+    '<path d="M46 94 v7 M52 94 v7 M58 94 v7 M64 94 v7 M70 94 v7 M76 94 v7" stroke="#8A5A16" stroke-width="1.2"/>' +
+    '<rect x="18" y="80" width="14" height="20" rx="2" fill="#FFE48C" stroke="#6A4A1E" stroke-width="1.8"/>' +
+    '<path d="M25 80 v20 M18 90 h14" stroke="#6A4A1E" stroke-width="1.2"/>' +
+    '<rect x="88" y="80" width="14" height="20" rx="2" fill="#FFE48C" stroke="#6A4A1E" stroke-width="1.8"/>' +
+    '<path d="M95 80 v20 M88 90 h14" stroke="#6A4A1E" stroke-width="1.2"/>' +
+    '<path d="M51 122 L51 108 Q60 103 69 108 L69 122 Z" fill="#7256D8" stroke="#33236E" stroke-width="2.2"/>' +
+    '<circle cx="65" cy="114" r="1.8" fill="#FFD45C"/>' +
+    '<rect x="47" y="120" width="26" height="5" rx="2" fill="#D9C9A2" stroke="#8A5A16" stroke-width="1.4"/>' +
+    '<ellipse cx="110" cy="124" rx="8" ry="3" fill="#8FCBFF" stroke="#3D7AB8" stroke-width="1.4"/>' +
+    '<path d="M110 123 v-7 M110 116 q-4 3 -5 6 M110 116 q4 3 5 6" stroke="#BFE6FF" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+    '<path d="M22 30 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 l4 -1.5 z" fill="#FFF2A8"/>' +
+    '<path d="M98 20 l1.3 3.4 l3.4 1.3 l-3.4 1.3 l-1.3 3.4 l-1.3 -3.4 l-3.4 -1.3 l3.4 -1.3 z" fill="#FFF2A8"/>' +
+    '<path d="M104 44 l1 2.6 l2.6 1 l-2.6 1 l-1 2.6 l-1 -2.6 l-2.6 -1 l2.6 -1 z" fill="#FFE27A" opacity=".9"/>' +
+    '<circle cx="12" cy="46" r="1.8" fill="#FFF2A8"/><circle cx="86" cy="10" r="1.7" fill="#FFF2A8"/><circle cx="32" cy="14" r="1.5" fill="#FFE27A"/>' +
+  '</svg>';
+  if (lv === 6) return o +
+    /* Lv.6 한옥 정원채 — 곱게 굽은 기와 처마 · 나무 툇마루 · 창살문 · 소나무와 연못 정원 */
+    '<ellipse cx="60" cy="125" rx="54" ry="7" fill="#07061A" opacity=".45"/>' +
+    '<path d="M15 108 Q18 94 13 84" stroke="#6F4A30" stroke-width="3.6" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="10" cy="80" r="8" fill="#5FA867" stroke="#2F6B3B" stroke-width="1.8"/>' +
+    '<circle cx="20" cy="73" r="9.5" fill="#70BE77" stroke="#2F6B3B" stroke-width="1.8"/>' +
+    '<circle cx="9" cy="69" r="6" fill="#7CC77A" stroke="#2F6B3B" stroke-width="1.8"/>' +
+    '<rect x="16" y="110" width="88" height="13" rx="2" fill="#D9D2C4" stroke="#6E6557" stroke-width="2.2"/>' +
+    '<path d="M28 110 v13 M44 110 v13 M60 110 v13 M76 110 v13 M92 110 v13" stroke="#A79E8E" stroke-width="1.4"/>' +
+    '<rect x="24" y="97" width="72" height="13" rx="2" fill="#C99A62" stroke="#6B4423" stroke-width="2.2"/>' +
+    '<path d="M33 97 v13 M42 97 v13 M51 97 v13 M60 97 v13 M69 97 v13 M78 97 v13 M87 97 v13" stroke="#9A6B3B" stroke-width="1.2" opacity=".85"/>' +
+    '<rect x="32" y="68" width="56" height="29" fill="#FBF1DF" stroke="#6B4423" stroke-width="2.4"/>' +
+    '<path d="M32 68 v29 M46 68 v29 M74 68 v29 M88 68 v29" stroke="#9A6B3B" stroke-width="4.2"/>' +
+    '<circle cx="60" cy="86" r="16" fill="#FFE08A" opacity=".22"/>' +
+    '<rect x="49" y="73" width="22" height="24" rx="1.5" fill="#FFE9A8" stroke="#6B4423" stroke-width="2"/>' +
+    '<path d="M60 73 v24 M49 80 h22 M49 87 h22 M49 94 h22" stroke="#8A5A2B" stroke-width="1.3"/>' +
+    '<rect x="36" y="75" width="8" height="12" rx="1" fill="#FFE9A8" stroke="#6B4423" stroke-width="1.4"/>' +
+    '<rect x="78" y="75" width="8" height="12" rx="1" fill="#FFE9A8" stroke="#6B4423" stroke-width="1.4"/>' +
+    '<path d="M8 70 Q14 55 30 48 Q60 39 90 48 Q106 55 112 70 Q98 64 84 64 L36 64 Q22 64 8 70 Z" fill="#4F5E92" stroke="#242D55" stroke-width="2.6" stroke-linejoin="round"/>' +
+    '<path d="M30 48 Q60 39 90 48" stroke="#2C3760" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+    '<path d="M22 60 Q60 50 98 60 M28 53 Q60 45 92 53" stroke="#3B4877" stroke-width="1.8" fill="none"/>' +
+    '<path d="M13 67 Q60 59 107 67" stroke="#E8D9BC" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="26" cy="64" r="1.8" fill="#EADFC8"/><circle cx="42" cy="62" r="1.8" fill="#EADFC8"/><circle cx="60" cy="61" r="1.8" fill="#EADFC8"/><circle cx="78" cy="62" r="1.8" fill="#EADFC8"/><circle cx="94" cy="64" r="1.8" fill="#EADFC8"/>' +
+    '<path d="M26 49 l-2 -5 l5 1 M94 49 l2 -5 l-5 1" stroke="#242D55" stroke-width="2.2" stroke-linejoin="round" fill="#4F5E92"/>' +
+    '<rect x="51" y="56" width="18" height="7" rx="1.5" fill="#35426E" stroke="#F3C452" stroke-width="1.4"/>' +
+    '<path d="M55 59.5 h10" stroke="#FFE27A" stroke-width="1.4" stroke-linecap="round"/>' +
+    '<path d="M99 68 v3" stroke="#6B4423" stroke-width="1.6"/><circle cx="99" cy="76" r="5.4" fill="#FF9F5A" stroke="#C2601E" stroke-width="1.5"/><circle cx="99" cy="76" r="1.8" fill="#FFE27A"/>' +
+    '<ellipse cx="103" cy="119" rx="11" ry="4.6" fill="#8FCBFF" stroke="#3D7AB8" stroke-width="1.6"/>' +
+    '<ellipse cx="99" cy="118" rx="3.4" ry="1.6" fill="#5FBF7A"/><circle cx="106" cy="118" r="2" fill="#FF9DBF"/>' +
+    '<path d="M45 123 q3 -5 7 -3 q4 -1 5 3 Z" fill="#69B36B" stroke="#2F6B3B" stroke-width="1.3"/>' +
+    '<rect x="22" y="121" width="11" height="3" rx="1" fill="#CFC8B8" stroke="#6E6557" stroke-width="1.2"/><rect x="25.4" y="115" width="4.2" height="6" fill="#D9D2C4" stroke="#6E6557" stroke-width="1.1"/><rect x="22.6" y="109" width="9.8" height="6.4" rx="1.2" fill="#FFF2A8" stroke="#6E6557" stroke-width="1.2"/><path d="M20.4 109 L27.5 103.4 L34.6 109 Z" fill="#8F8878" stroke="#4E4A42" stroke-width="1.3"/>' +
+  '</svg>';
+  if (lv === 7) return o +
+    /* Lv.7 별빛 온실 저택 — 별이 빛나는 유리 돔 · 아치 유리창 · 반딧불 조명 · 화분 가득 */
+    '<ellipse cx="60" cy="125" rx="54" ry="7" fill="#07061A" opacity=".45"/>' +
+    '<circle cx="60" cy="58" r="44" fill="#BFE6FF" opacity=".10"/>' +
+    '<rect x="20" y="86" width="80" height="38" rx="3" fill="#EAF6EE" stroke="#4B6B5A" stroke-width="2.4"/>' +
+    '<rect x="25" y="92" width="21" height="26" rx="3" fill="#BFE6FF" stroke="#4B6B5A" stroke-width="2"/>' +
+    '<path d="M35.5 92 v26 M25 101 h21 M25 110 h21" stroke="#4B6B5A" stroke-width="1.3"/>' +
+    '<rect x="74" y="92" width="21" height="26" rx="3" fill="#FFE9A8" stroke="#4B6B5A" stroke-width="2"/>' +
+    '<path d="M84.5 92 v26 M74 101 h21 M74 110 h21" stroke="#4B6B5A" stroke-width="1.3"/>' +
+    '<path d="M50 124 v-24 Q50 94 60 94 Q70 94 70 100 v24 Z" fill="#FFE48C" stroke="#4B6B5A" stroke-width="2.2"/>' +
+    '<path d="M60 94 v30 M50 106 h20" stroke="#8A6A3A" stroke-width="1.3"/>' +
+    '<circle cx="65" cy="114" r="1.6" fill="#8A5A16"/>' +
+    '<path d="M28 86 Q28 40 60 30 Q92 40 92 86 Z" fill="#BFE6FF" fill-opacity=".92" stroke="#4B6B5A" stroke-width="2.6" stroke-linejoin="round"/>' +
+    '<path d="M60 30 v56 M40 44 Q60 54 80 44 M34 62 Q60 72 86 62 M44 37 Q60 47 76 37" stroke="#6FA5C9" stroke-width="1.7" fill="none"/>' +
+    '<path d="M42 58 Q48 42 62 35 L66 40 Q54 47 48 62 Z" fill="#FFFFFF" opacity=".42"/>' +
+    '<circle cx="40" cy="80" r="5.5" fill="#69B36B" stroke="#2F6B3B" stroke-width="1.3"/><circle cx="47" cy="82" r="4.6" fill="#8CD8A8" stroke="#2F6B3B" stroke-width="1.2"/>' +
+    '<circle cx="80" cy="80" r="5.5" fill="#69B36B" stroke="#2F6B3B" stroke-width="1.3"/><circle cx="73" cy="82" r="4.6" fill="#8CD8A8" stroke="#2F6B3B" stroke-width="1.2"/>' +
+    '<circle cx="40" cy="77" r="1.8" fill="#FF9DBF"/><circle cx="80" cy="77" r="1.8" fill="#FFE27A"/><circle cx="76" cy="84" r="1.5" fill="#FF9DBF"/>' +
+    '<path d="M60 30 v-8" stroke="#4B6B5A" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<path d="M60 8 l3.2 6.2 l6.8 1 l-4.9 4.8 l1.2 6.8 l-6.3 -3.3 l-6.3 3.3 l1.2 -6.8 l-4.9 -4.8 l6.8 -1 Z" fill="#FFE27A" stroke="#C8921E" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<circle cx="40" cy="60" r="1.9" fill="#FFE27A"/><circle cx="80" cy="60" r="1.9" fill="#FFE27A"/><circle cx="52" cy="74" r="1.9" fill="#FFE27A"/><circle cx="68" cy="74" r="1.9" fill="#FFE27A"/><circle cx="60" cy="50" r="1.8" fill="#FFE27A"/>' +
+    '<path d="M8 124 l1 -8 h12 l1 8 Z" fill="#D98545" stroke="#8A4E20" stroke-width="1.6" stroke-linejoin="round"/><circle cx="15" cy="111" r="5.4" fill="#5FA867" stroke="#2F6B3B" stroke-width="1.4"/><circle cx="10.6" cy="114" r="4" fill="#7CC77A" stroke="#2F6B3B" stroke-width="1.3"/><circle cx="15" cy="108" r="1.5" fill="#FF9DBF"/>' +
+    '<path d="M100 124 l1 -8 h12 l1 8 Z" fill="#D98545" stroke="#8A4E20" stroke-width="1.6" stroke-linejoin="round"/><circle cx="107" cy="111" r="5.4" fill="#5FA867" stroke="#2F6B3B" stroke-width="1.4"/><circle cx="111.4" cy="114" r="4" fill="#7CC77A" stroke="#2F6B3B" stroke-width="1.3"/><circle cx="107" cy="108" r="1.5" fill="#FFE27A"/>' +
+    '<path d="M14 22 l1.4 3.8 l3.8 1.4 l-3.8 1.4 l-1.4 3.8 l-1.4 -3.8 l-3.8 -1.4 l3.8 -1.4 Z" fill="#FFF2A8"/>' +
+    '<path d="M106 18 l1.3 3.4 l3.4 1.3 l-3.4 1.3 l-1.3 3.4 l-1.3 -3.4 l-3.4 -1.3 l3.4 -1.3 Z" fill="#FFF2A8"/>' +
+    '<circle cx="99" cy="44" r="1.8" fill="#FFF2A8"/><circle cx="20" cy="46" r="1.6" fill="#FFE27A"/><circle cx="30" cy="30" r="1.4" fill="#FFE27A"/>' +
+  '</svg>';
+  if (lv === 8) return o +
+    /* Lv.8 구름 타워 하우스 — 구름 위 전망대 타워 · 파스텔 무지개 · 반짝 창문 */
+    '<ellipse cx="60" cy="125" rx="54" ry="7" fill="#07061A" opacity=".45"/>' +
+    '<path d="M10 96 A50 50 0 0 1 110 96" fill="none" stroke="#FF9AA8" stroke-width="5" opacity=".75"/>' +
+    '<path d="M15 96 A45 45 0 0 1 105 96" fill="none" stroke="#FFD86B" stroke-width="5" opacity=".75"/>' +
+    '<path d="M20 96 A40 40 0 0 1 100 96" fill="none" stroke="#8FD8F5" stroke-width="5" opacity=".75"/>' +
+    '<ellipse cx="28" cy="118" rx="20" ry="9" fill="#FFFFFF" stroke="#C9D6EC" stroke-width="2"/>' +
+    '<ellipse cx="92" cy="118" rx="22" ry="9.5" fill="#FFFFFF" stroke="#C9D6EC" stroke-width="2"/>' +
+    '<ellipse cx="60" cy="123" rx="26" ry="7.5" fill="#FFFFFF" stroke="#C9D6EC" stroke-width="2"/>' +
+    '<rect x="44" y="48" width="32" height="74" rx="4" fill="#EAF2FF" stroke="#4A5C8C" stroke-width="2.4"/>' +
+    '<path d="M44 60 h32 M44 74 h32 M44 88 h32 M44 102 h32" stroke="#B9C8E8" stroke-width="1.4"/>' +
+    '<rect x="49" y="64" width="9" height="9" rx="1.5" fill="#FFE48C" stroke="#4A5C8C" stroke-width="1.4"/>' +
+    '<rect x="62" y="64" width="9" height="9" rx="1.5" fill="#BFE6FF" stroke="#4A5C8C" stroke-width="1.4"/>' +
+    '<rect x="49" y="78" width="9" height="9" rx="1.5" fill="#BFE6FF" stroke="#4A5C8C" stroke-width="1.4"/>' +
+    '<rect x="62" y="78" width="9" height="9" rx="1.5" fill="#FFE48C" stroke="#4A5C8C" stroke-width="1.4"/>' +
+    '<rect x="49" y="92" width="9" height="9" rx="1.5" fill="#FFE48C" stroke="#4A5C8C" stroke-width="1.4"/>' +
+    '<rect x="62" y="92" width="9" height="9" rx="1.5" fill="#FFE48C" stroke="#4A5C8C" stroke-width="1.4"/>' +
+    '<path d="M56 122 v-12 Q56 104 60 104 Q64 104 64 110 v12 Z" fill="#8C9EFF" stroke="#4A5C8C" stroke-width="1.8"/>' +
+    '<rect x="34" y="38" width="52" height="11" rx="4" fill="#BFE6FF" stroke="#3E54A8" stroke-width="2.2"/>' +
+    '<path d="M42 38 v11 M50 38 v11 M58 38 v11 M66 38 v11 M74 38 v11" stroke="#3E54A8" stroke-width="1.3" opacity=".8"/>' +
+    '<rect x="30" y="48" width="60" height="5" rx="2.5" fill="#A9B8E8" stroke="#3E54A8" stroke-width="1.8"/>' +
+    '<path d="M38 38 Q42 20 60 10 Q78 20 82 38 Z" fill="#6C8CFF" stroke="#2C4BA8" stroke-width="2.4" stroke-linejoin="round"/>' +
+    '<path d="M46 32 Q52 22 60 15 Q68 22 74 32" fill="none" stroke="#9FB8FF" stroke-width="2"/>' +
+    '<path d="M60 10 v-7" stroke="#2C4BA8" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<circle cx="60" cy="4.4" r="3.2" fill="#FFE27A" stroke="#C8921E" stroke-width="1.3"/>' +
+    '<ellipse cx="38" cy="106" rx="12" ry="4.4" fill="#FFFFFF" opacity=".95"/>' +
+    '<ellipse cx="84" cy="100" rx="11" ry="4.2" fill="#FFFFFF" opacity=".95"/>' +
+    '<path d="M16 30 l1.4 3.6 l3.6 1.4 l-3.6 1.4 l-1.4 3.6 l-1.4 -3.6 l-3.6 -1.4 l3.6 -1.4 Z" fill="#FFF2A8"/>' +
+    '<path d="M104 24 l1.2 3.2 l3.2 1.2 l-3.2 1.2 l-1.2 3.2 l-1.2 -3.2 l-3.2 -1.2 l3.2 -1.2 Z" fill="#FFF2A8"/>' +
+    '<path d="M88 36 q3 -3 6 0 M94 36 q3 -3 6 0" stroke="#DCE8FF" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+  '</svg>';
+  if (lv === 9) return o +
+    /* Lv.9 크리스탈 캐슬 — 얼음 결정 첨탑 · 보랏빛·하늘빛 크리스탈 · 반짝이는 창 */
+    '<ellipse cx="60" cy="125" rx="54" ry="7" fill="#07061A" opacity=".45"/>' +
+    '<circle cx="60" cy="60" r="46" fill="#BFE6FF" opacity=".10"/>' +
+    '<path d="M12 125 L24 109 H96 L108 125 Z" fill="#DCEBFF" stroke="#6A83C9" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<rect x="20" y="62" width="16" height="52" fill="#E8F2FF" stroke="#5A76C4" stroke-width="2.4"/>' +
+    '<path d="M28 30 L39 60 H17 Z" fill="#C9B8FF" stroke="#6C56C4" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<path d="M28 30 L28 60 L34 60 Z" fill="#B7A4F5" opacity=".7"/>' +
+    '<rect x="84" y="62" width="16" height="52" fill="#E8F2FF" stroke="#5A76C4" stroke-width="2.4"/>' +
+    '<path d="M92 30 L103 60 H81 Z" fill="#C9B8FF" stroke="#6C56C4" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<path d="M92 30 L92 60 L98 60 Z" fill="#B7A4F5" opacity=".7"/>' +
+    '<rect x="36" y="76" width="48" height="38" fill="#F1F7FF" stroke="#5A76C4" stroke-width="2.4"/>' +
+    '<path d="M46 76 l-4 38 M58 76 l-2 38 M74 76 l4 38 M82 76 l-2 38" stroke="#B7CCF2" stroke-width="1.4"/>' +
+    '<rect x="48" y="52" width="24" height="62" fill="#F7FBFF" stroke="#5A76C4" stroke-width="2.4"/>' +
+    '<path d="M60 4 L76 34 L70 52 H50 L44 34 Z" fill="#B7E2FF" stroke="#4C7BC9" stroke-width="2.4" stroke-linejoin="round"/>' +
+    '<path d="M60 4 L44 34 L60 50 Z" fill="#8FD0FF" opacity=".65"/>' +
+    '<path d="M60 4 L76 34 L60 50 Z" fill="#FFFFFF" opacity=".45"/>' +
+    '<path d="M60 4 L60 50 M44 34 H76" stroke="#4C7BC9" stroke-width="1.3" opacity=".75"/>' +
+    '<circle cx="60" cy="4" r="2.6" fill="#FFFFFF" stroke="#4C7BC9" stroke-width="1.2"/>' +
+    '<rect x="54" y="62" width="12" height="17" rx="6" fill="#FFE48C" stroke="#5A76C4" stroke-width="1.8"/>' +
+    '<path d="M60 62 v17" stroke="#8A6A3A" stroke-width="1.1"/>' +
+    '<path d="M24 78 q3.4 -5.4 6.8 0 v12 h-6.8 Z" fill="#FFE48C" stroke="#5A76C4" stroke-width="1.6"/>' +
+    '<path d="M89.2 78 q3.4 -5.4 6.8 0 v12 h-6.8 Z" fill="#FFE48C" stroke="#5A76C4" stroke-width="1.6"/>' +
+    '<path d="M52 114 v-14 Q52 94 60 94 Q68 94 68 100 v14 Z" fill="#8C6CFF" stroke="#4A34A8" stroke-width="2.1"/>' +
+    '<path d="M60 94 v20" stroke="#C9B8FF" stroke-width="1.3"/>' +
+    '<circle cx="65" cy="106" r="1.5" fill="#FFE27A"/>' +
+    '<path d="M32 109 l6 16 M52 109 l3 16 M72 109 l-3 16 M88 109 l-6 16" stroke="#B7CCF2" stroke-width="1.4"/>' +
+    '<path d="M14 38 l3.4 5 l-3.4 5 l-3.4 -5 Z" fill="#C9B8FF" stroke="#6C56C4" stroke-width="1.4"/>' +
+    '<path d="M106 36 l3.2 4.6 l-3.2 4.6 l-3.2 -4.6 Z" fill="#BFE6FF" stroke="#4C7BC9" stroke-width="1.4"/>' +
+    '<path d="M98 18 l1.4 3.8 l3.8 1.4 l-3.8 1.4 l-1.4 3.8 l-1.4 -3.8 l-3.8 -1.4 l3.8 -1.4 Z" fill="#FFFFFF"/>' +
+    '<path d="M18 20 l1.3 3.4 l3.4 1.3 l-3.4 1.3 l-1.3 3.4 l-1.3 -3.4 l-3.4 -1.3 l3.4 -1.3 Z" fill="#FFF2A8"/>' +
+    '<circle cx="24" cy="56" r="1.7" fill="#FFF2A8"/><circle cx="98" cy="56" r="1.7" fill="#FFF2A8"/><circle cx="40" cy="46" r="1.5" fill="#BFE6FF"/><circle cx="80" cy="46" r="1.5" fill="#BFE6FF"/>' +
+  '</svg>';
+  return o +
+    /* Lv.10 남산 뷰 황금 궁전 — 황금 기와 이층 전각 · 왕관 지붕 · 홍등 · 황금 분수 · 별빛 축제 */
+    '<ellipse cx="60" cy="125" rx="56" ry="7" fill="#07061A" opacity=".5"/>' +
+    '<ellipse cx="60" cy="122" rx="50" ry="13" fill="#FFD45C" opacity=".28"/>' +
+    '<path d="M6 122 V76" stroke="#8A5A16" stroke-width="2.2" stroke-linecap="round"/><path d="M6 77 L17 80.4 L6 84 Z" fill="#FF6B6B" stroke="#B53A3A" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<path d="M114 122 V76" stroke="#8A5A16" stroke-width="2.2" stroke-linecap="round"/><path d="M114 77 L103 80.4 L114 84 Z" fill="#FF6B6B" stroke="#B53A3A" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<rect x="12" y="112" width="96" height="11" rx="2" fill="#EEDFC0" stroke="#8A6A2A" stroke-width="2.2"/>' +
+    '<path d="M12 116 h96" stroke="#C9A24A" stroke-width="1.6"/>' +
+    '<rect x="22" y="107" width="76" height="6" rx="1.5" fill="#F7E8C4" stroke="#8A6A2A" stroke-width="1.6"/>' +
+    '<rect x="14" y="86" width="15" height="24" fill="#FBF0D6" stroke="#7A4A18" stroke-width="2.2"/>' +
+    '<path d="M9 88 L21.5 72 L34 88 Q21.5 84 9 88 Z" fill="#F3C452" stroke="#8A5A16" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<rect x="91" y="86" width="15" height="24" fill="#FBF0D6" stroke="#7A4A18" stroke-width="2.2"/>' +
+    '<path d="M86 88 L98.5 72 L111 88 Q98.5 84 86 88 Z" fill="#F3C452" stroke="#8A5A16" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<rect x="24" y="84" width="72" height="27" fill="#FBF0D6" stroke="#7A4A18" stroke-width="2.6"/>' +
+    '<path d="M30 84 v27 M44 84 v27 M60 84 v27 M76 84 v27 M90 84 v27" stroke="#B5523A" stroke-width="4"/>' +
+    '<rect x="33" y="88" width="9" height="13" rx="1.5" fill="#FFE48C" stroke="#7A4A18" stroke-width="1.4"/>' +
+    '<rect x="79" y="88" width="9" height="13" rx="1.5" fill="#FFE48C" stroke="#7A4A18" stroke-width="1.4"/>' +
+    '<circle cx="60" cy="101" r="16" fill="#FFE08A" opacity=".24"/>' +
+    '<path d="M50 111 v-17 Q50 91 60 91 Q70 91 70 97 v14 Z" fill="#FFE48C" stroke="#7A4A18" stroke-width="2.1"/>' +
+    '<path d="M60 91 v20 M50 102 h20" stroke="#8A5A16" stroke-width="1.3"/>' +
+    '<circle cx="65.6" cy="103.4" r="1.7" fill="#8A5A16"/>' +
+    '<path d="M4 87 Q12 72 30 65 Q60 55 90 65 Q108 72 116 87 Q100 81 86 81 H34 Q20 81 4 87 Z" fill="#F3C452" stroke="#8A5A16" stroke-width="2.6" stroke-linejoin="round"/>' +
+    '<path d="M22 76 Q60 65 98 76 M32 70 Q60 61 88 70" stroke="#D09A2A" stroke-width="1.8" fill="none"/>' +
+    '<path d="M10 84 Q60 76 110 84" stroke="#FFE9A8" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+    '<path d="M19 82 v4 M101 82 v4" stroke="#7A4A18" stroke-width="1.6"/><circle cx="19" cy="90" r="4.4" fill="#FF6B6B" stroke="#B53A3A" stroke-width="1.5"/><circle cx="101" cy="90" r="4.4" fill="#FF6B6B" stroke="#B53A3A" stroke-width="1.5"/><circle cx="19" cy="90" r="1.4" fill="#FFE27A"/><circle cx="101" cy="90" r="1.4" fill="#FFE27A"/>' +
+    '<rect x="40" y="54" width="40" height="22" fill="#FBF0D6" stroke="#7A4A18" stroke-width="2.4"/>' +
+    '<path d="M46 54 v22 M60 54 v22 M74 54 v22" stroke="#B5523A" stroke-width="3.4"/>' +
+    '<rect x="50" y="58" width="8" height="11" rx="1.5" fill="#FFE48C" stroke="#7A4A18" stroke-width="1.4"/>' +
+    '<rect x="62" y="58" width="8" height="11" rx="1.5" fill="#FFE48C" stroke="#7A4A18" stroke-width="1.4"/>' +
+    '<path d="M22 58 Q30 42 44 36 Q60 28 76 36 Q90 42 98 58 Q86 52 76 52 H44 Q34 52 22 58 Z" fill="#F7CE5C" stroke="#8A5A16" stroke-width="2.4" stroke-linejoin="round"/>' +
+    '<path d="M44 36 Q60 28 76 36" stroke="#B8860B" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+    '<path d="M36 48 Q60 39 84 48" stroke="#D09A2A" stroke-width="1.7" fill="none"/>' +
+    '<path d="M27 55 Q60 48 93 55" stroke="#FFE9A8" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+    '<path d="M46 34 L48 15 L55 26 L60 10 L65 26 L72 15 L74 34 Z" fill="#FFD65C" stroke="#A8791B" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<rect x="46" y="32" width="28" height="6" rx="2.4" fill="#E8B333" stroke="#A8791B" stroke-width="1.8"/>' +
+    '<circle cx="52" cy="27.6" r="2" fill="#FF8FA8"/><circle cx="60" cy="25.6" r="2.2" fill="#8FD8FF"/><circle cx="68" cy="27.6" r="2" fill="#FF8FA8"/>' +
+    '<circle cx="60" cy="10" r="2.6" fill="#FFF6C8" stroke="#A8791B" stroke-width="1.2"/><circle cx="48" cy="15" r="1.9" fill="#FFF6C8" stroke="#A8791B" stroke-width="1.1"/><circle cx="72" cy="15" r="1.9" fill="#FFF6C8" stroke="#A8791B" stroke-width="1.1"/>' +
+    '<ellipse cx="106" cy="122.6" rx="8.6" ry="3.4" fill="#FFE9A8" stroke="#A8791B" stroke-width="1.5"/>' +
+    '<path d="M106 121.4 v-8.4 M106 113.6 q-4 2.8 -5.4 6 M106 113.6 q4 2.8 5.4 6" stroke="#FFE27A" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+    '<path d="M18 34 l1.6 4.2 l4.2 1.6 l-4.2 1.6 l-1.6 4.2 l-1.6 -4.2 l-4.2 -1.6 l4.2 -1.6 Z" fill="#FFF2A8"/>' +
+    '<path d="M102 28 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 l4 -1.5 Z" fill="#FFF2A8"/>' +
+    '<path d="M30 22 l1.1 3 l3 1.1 l-3 1.1 l-1.1 3 l-1.1 -3 l-3 -1.1 l3 -1.1 Z" fill="#FFE27A"/>' +
+    '<circle cx="11" cy="54" r="1.8" fill="#FFF2A8"/><circle cx="109" cy="52" r="1.8" fill="#FFF2A8"/><circle cx="86" cy="12" r="1.7" fill="#FFF2A8"/><circle cx="36" cy="10" r="1.6" fill="#FFE27A"/>' +
+    '<path d="M90 104 l1.6 -5 l1.6 5 Z M27 104 l1.6 -5 l1.6 5 Z" fill="#FFE9A8" stroke="#C8961E" stroke-width=".9"/>' +
+  '</svg>';
+}
+
+/* ---------- 모찌의 집 진화 10단계 미리보기 모달 ---------- */
+function petHouseTiersHTML() {
+  const lvinfo = petLevelInfo(PET.xp);
+  const cur = petHouseInfo(lvinfo.lv);
+  const nextHouse = PET_HOUSES[cur.lv] || null;
+  const rows = PET_HOUSES.map(function (h) {
+    const state = h.lv < cur.lv ? 'done' : (h.lv === cur.lv ? 'now' : 'next');
+    const tag = state === 'now' ? '<span class="ht-tag now">지금 우리 집</span>' : (state === 'done' ? '<span class="ht-tag done">✓ 완성</span>' : '<span class="ht-tag locked">Lv.' + h.lv + ' 달성</span>');
+    const sb = petStageBg(h.lv);
+    const sbNew = (h.lv === 1) ? ('📍 ' + sb.place + ' 배경') : (sb.key !== petStageBg(h.lv - 1).key ? sb.modal : (sb.loc.replace(/^[^ ]+ /, '') + ' 배경'));
+    const unlock = '<div class="ht-unlock" data-world="' + sb.key + '">' + sbNew + '</div>';
+    return '<div class="ht-row ' + state + '" role="listitem" data-house-lv="' + h.lv + '">' +
+      '<div class="ht-art">' + petHouseSVG(h.lv) + '</div>' +
+      '<div class="ht-info"><div class="ht-top"><b>Lv.' + h.lv + '</b><span class="ht-nm">' + h.emoji + ' ' + esc(h.name) + '</span>' + tag + '</div>' +
+      '<div class="ht-desc">' + esc(h.desc) + '</div>' + unlock + '</div></div>';
+  }).join('');
+  const hint = nextHouse
+    ? '모찌가 <b>Lv.' + lvinfo.nextLv + '</b>가 되면 집이 <b>' + esc(nextHouse.name) + '</b>(으)로 변신해요!' + (petStageBg(nextHouse.lv).key !== petStageBg(cur.lv).key ? ' ✈️ <b>' + esc(petStageBg(nextHouse.lv).place) + '</b> 배경도 열려요!' : '') + ' <b>' + nfmt(lvinfo.toNext) + ' XP</b>만 더 모으면 돼요.'
+    : '최고 단계 달성! 남산이 내려다보이는 <b>황금 궁전</b> 완성 ✨';
+  return '<div class="modal-title">🏠 모찌의 집 진화</div>' +
+    '<p class="modal-desc">모찌가 자랄수록 집도 함께 좋아져요. 지금은 <b>Lv.' + cur.lv + ' ' + cur.emoji + ' ' + esc(cur.name) + '</b>이에요.<br>' + hint + '</p>' +
+    '<div class="house-tiers" role="list" aria-label="모찌의 집 진화 10단계 (스크롤해서 모두 보기)">' + rows + '</div>' +
+    '<div class="modal-btns"><button type="button" class="btn soft" data-act="pet-travel-picker">✈️ 여행지 고르기</button><button type="button" class="btn pri" data-act="close-modal">좋아요!</button></div>';
+}
+function petShowHouseTiers() {
+  openModal(petHouseTiersHTML(), {
+    after: function (root) {
+      try {
+        const list = root.querySelector('.house-tiers'); const now = root.querySelector('.ht-row.now');
+        if (list && now) {
+          const lr = list.getBoundingClientRect(), nr = now.getBoundingClientRect();
+          list.scrollTop = Math.max(0, list.scrollTop + (nr.top - lr.top) - (list.clientHeight - nr.height) / 2);
+        }
+      } catch (e) { }
+    }
+  });
+}
+
+/* ---------- ✈️ 여행지 고르기 모달 (내 레벨 이하 배경·나라 자유 이동) ---------- */
+function petTravelPickerHTML() {
+  const lv = petLevelInfo(PET.xp).lv;
+  const def = petDefaultWorld();
+  const now = petWorldEffective();
+  const rows = PET_STAGE_BGS.map(function (w, i) {
+    const locked = w.minLv > def.minLv;
+    const isNow = w.key === now.key;
+    const isDef = w.key === def.key;
+    const range = petWorldLvRange(i);
+    let cls, tag, aria;
+    if (locked) { cls = 'locked'; tag = '🔒 ' + range + ' 달성 시 열림'; aria = w.loc + ' · ' + range + ' · 아직 잠겨 있어요'; }
+    else if (isNow) { cls = 'now'; tag = '✓ 현재 위치'; aria = w.loc + ' · 지금 여행 중인 곳'; }
+    else if (isDef) { cls = 'open'; tag = '🏠 내 레벨 기본 ›'; aria = w.loc + ' · 내 레벨 기본 배경으로 여행하기'; }
+    else { cls = 'open'; tag = '이동 가능 ›'; aria = w.loc + ' · 여기로 여행하기'; }
+    const curAttr = isNow ? ' aria-current="true"' : '';
+    return '<button type="button" class="tv-row ' + cls + '" data-act="pet-travel-go" data-world="' + w.key + '" data-lv="' + w.minLv + '"' + (locked ? ' disabled aria-disabled="true"' : '') + ' aria-label="' + esc(aria) + '"' + curAttr + '>' +
+      '<span class="tv-thumb" style="background-image:url(' + w.img + ')" aria-hidden="true"></span>' +
+      '<span class="tv-info">' +
+        '<span class="tv-top"><b class="tv-range">' + range + '</b><span class="tv-name">' + esc(w.loc) + '</span><span class="tv-tag ' + cls + '">' + tag + '</span></span>' +
+        '<span class="tv-sub">' + esc(w.place) + (isDef ? ' · 내 레벨 기본 배경' : (isNow ? ' · 지금 이곳에서 여행 중' : '')) + '</span>' +
+      '</span>' +
+    '</button>';
+  }).join('');
+  const canDefault = now.key !== def.key;
+  return '<div class="modal-title">✈️ 여행지 고르기</div>' +
+    '<p class="modal-desc">지금 <b>Lv.' + lv + '</b>라서 <b>' + esc(def.loc) + '</b> 이하 여행지는 어디든 갈 수 있어요!<br>여행해도 <b>레벨·XP·코인</b>은 그대로예요. 🔒 잠긴 여행지는 레벨이 오르면 열려요.</p>' +
+    '<div class="travel-list" role="list" aria-label="여행지 7곳">' + rows + '</div>' +
+    (canDefault
+      ? '<button type="button" class="travel-home-btn" id="travelHomeBtn" data-act="pet-travel-default">🏠 내 레벨 기본 배경으로 <span>' + esc(def.loc) + '</span></button>'
+      : '<div class="travel-home-note" id="travelHomeNote">🏠 지금 내 레벨 기본 배경에 있어요</div>') +
+    '<div class="modal-btns"><button type="button" class="btn ghost" data-act="close-modal">닫기</button></div>';
+}
+function petShowTravelPicker() {
+  openModal(petTravelPickerHTML());
+}
+
+/* ---------- 무대(스테이지) ---------- */
+function petStageSceneHTML() {
+  let period = 'morning', season = 'winter', weather = 'Clear';
+  try {
+    if (typeof wxCompute === 'function') wxCompute();
+    period = WX.period || period; season = WX.season || season; weather = WX.weather || weather;
+  } catch (e) { }
+  const stars = [];
+  for (let i = 0; i < 12; i++) stars.push('<i class="dec-star" style="left:' + ((i * 53 + 7) % 94) + '%;top:' + ((i * 29 + 6) % 46) + '%;animation-delay:' + ((i % 5) * 0.4).toFixed(1) + 's"></i>');
+  const placed = (PET.equip.bg || []).map(function (id) {
+    if (!petItem(id)) return '';
+    return '<span class="dec-bgitem dec-bg-' + id + '">' + petBgArtHTML(id) + '</span>';
+  }).join('');
+  const opt = { cls: '', armCls: '', sproutCls: '', eyeCls: '', outfit: { season: season, period: period }, pet: petEquipForSVG() };
+  const fresh = petReactFresh();
+  /* 🥚 다마고치: 자는 중이면 밤 오버레이 + 눈 감음 + Zzz, 응가·먼지가 있으면 무대에 표시 */
+  const sleepOn = (typeof tamaIsSleeping === 'function') && tamaIsSleeping();
+  const house = petHouseInfo(petLevelInfo(PET.xp).lv);
+  const pal = (typeof petActiveFriend === 'function') ? petActiveFriend() : null;
+  const palHTML = pal ? '<button type="button" class="dec-pal" id="petStagePal" data-act="pet-pal-tap" data-pet="' + pal.id + '" aria-label="' + esc(pal.name) + '와(과) 놀기" title="' + esc(pal.name) + ' · 눌러서 놀아 주기">' + petFriendSVG(pal.id, 'pp-stage-svg') + '</button>' : '';
+  let badge = '';
+  try { badge = '<span class="dec-stage-badge">' + (typeof wxIconSVG === 'function' ? wxIconSVG(weather, period === 'night') : '') + esc(WX_SEASON_KO[season] + ' · ' + WX_PERIOD_KO[period] + ' · ' + WX_WEATHER_KO[weather]) + '</span>'; } catch (e) { badge = ''; }
+  /* 🌍 레벨별 세계 배경: 내 레벨 기본 배경(Lv.1~3 서울 · Lv.4~5 일본 · Lv.6 싱가포르 · Lv.7 몰디브 · Lv.8 프랑스 · Lv.9 우주 · Lv.10 은하계)
+     ✈️ 여행지로 내 레벨 이하의 나라를 골랐다면 그곳을 보여 준다 */
+  const world = petWorldEffective();
+  const defWorld = petDefaultWorld();
+  const locAria = world.loc + ' · 눌러서 여행지 고르기' + (world.key !== defWorld.key ? ' (내 레벨 기본 배경: ' + defWorld.loc + ')' : '');
+  const placeHtml = '<button type="button" class="dec-loc dec-loc-btn" id="petStageLoc" data-act="pet-travel-picker" data-world="' + world.key + '" title="눌러서 여행지 고르기" aria-label="' + esc(locAria) + '">' + world.loc + '<span class="dec-loc-chev" aria-hidden="true">▾</span></button>';
+  return '<div class="dec-stage seoul-night world-' + world.key + (world.key !== defWorld.key ? ' visiting' : '') + (sleepOn ? ' tama-night-on' : '') + '" id="petStage" data-period="' + period + '" data-season="' + season + '" data-weather="' + weather + '" data-house-lv="' + house.lv + '" data-world="' + world.key + '" data-default-world="' + defWorld.key + '" data-place="' + world.key + '" data-tama-sleeping="' + (sleepOn ? '1' : '0') + '">' +
+    '<div class="dec-sky"><div class="dec-seoul" aria-hidden="true"></div><span class="dec-celestial"></span>' + stars.join('') + '<div class="dec-hill"></div><div class="dec-ground"></div><div class="dec-road"></div><div class="wx-layer">' + (typeof wxFxHTML === 'function' ? wxFxHTML(weather) : '') + '</div></div>' +
+    badge + placeHtml + placed +
+    '<div class="dec-mozzi-halo" aria-hidden="true"></div>' +
+    '<button type="button" class="dec-house dec-house-lv' + house.lv + '" id="petHouseBtn" data-act="pet-house-tiers" data-house-lv="' + house.lv + '" title="눌러서 집 진화 단계 보기" aria-label="모찌의 집 Lv.' + house.lv + ' ' + esc(house.name) + ' — 집 진화 단계 보기">' + petHouseSVG(house.lv) + '</button>' +
+    '<button type="button" class="dec-house-badge" id="petHouseBadge" data-act="pet-house-tiers" title="눌러서 집 진화 단계 보기" aria-label="모찌의 집 진화 단계 보기"><span class="dhb-emo" aria-hidden="true">🏠</span> Lv.' + house.lv + ' ' + esc(house.name) + '</button>' +
+    '<div class="dec-mozzi' + (fresh ? ' pet-react' : '') + (sleepOn ? ' tama-sleep' : '') + '" id="petStageMozzi">' + mozziSVG(opt) + '</div>' +
+    palHTML +
+    (sleepOn ? '<div class="tama-night" id="tamaNight" aria-hidden="true"></div><div class="tama-zzz" id="tamaZzz" aria-hidden="true"><i>Z</i><i>z</i><i>z</i></div>' : '') +
+    (typeof tamaPoopHTML === 'function' ? tamaPoopHTML() : '') +
+    (fresh ? '<div class="dec-line" id="petStageLine">' + esc(PET.reaction.line) + '</div>' : '') +
+  '</div>';
+}
+function petStageAfter() {
+  if (!petReactFresh()) return;
+  const at = PET.reaction.at;
+  setTimeout(function () {
+    if (!PET.reaction || PET.reaction.at !== at) return;
+    PET.reaction = null;
+    document.querySelectorAll('.pet-react').forEach(function (el) { el.classList.remove('pet-react'); });
+    const ln = document.getElementById('petStageLine'); if (ln && ln.parentNode) ln.parentNode.removeChild(ln);
+  }, 1500);
+}
+
+/* ---------- 홈 요약 카드 ---------- */
+function petStreakBadgeCls(st) { return 'pet-streak-badge' + (st.done ? ' done' : '') + (st.broken ? ' lost' : ''); }
+function petRecoverBtnHTML(st, cls) {
+  const ok = PET.coins >= STREAK_RECOVER_COST;
+  return '<button type="button" class="btn ' + (ok ? 'pri' : 'ghost') + ' sm ' + (cls || '') + '" data-act="pet-recover-streak">🩹 300코인으로 연승 복구</button>';
+}
+function petRecoverNote(st) {
+  if (PET.coins >= STREAK_RECOVER_COST) return '🪙 ' + nfmt(PET.coins) + ' 보유 — 300코인을 내면 ' + st.lost + '일 연속이 이어져요';
+  return '🪙 ' + nfmt(PET.coins) + ' 보유 — 300코인까지 ' + nfmt(Math.max(0, STREAK_RECOVER_COST - PET.coins)) + '코인 더 필요해요';
+}
+function petHomeCardInner() {
+  const lv = petLevelInfo(PET.xp);
+  const st = petStreakStatus();
+  const goal = petNextGoal();
+  const nextMs = PET_MILESTONES.filter(function (ms) { return !petClaimed(ms.n); })[0];
+  const nextLeft = nextMs ? Math.max(0, nextMs.n - PET.stamps) : 0;
+  const goalSub = nextMs ? (nextLeft === 0 ? nextMs.n + '칸 보물상자 열 수 있어요!' : '다음 보물상자까지 ' + nextLeft + '칸') : (lv.toNext > 0 ? '다음 레벨까지 ' + lv.toNext + 'XP' : '최고 레벨 달성 ✨');
+  const xpLeft = (lv.lv >= PET_MAX_LEVEL) ? '최고 레벨 ✨' : '다음 레벨까지 ' + lv.toNext + 'XP';
+  const streakTxt = st.broken ? '연승 끊김' : (st.streak > 0 ? '🔥 ' + Math.max(1, st.streak) + '일 연속' : '🔥 오늘 하면 ' + st.next + '일째');
+  const goalAttrs = ' data-act="' + goal.act + '"' + (goal.cat ? ' data-cat="' + esc(goal.cat) + '"' : '') + (goal.tab ? ' data-tab="' + esc(goal.tab) + '"' : '');
+  return '<div class="mhd-top">' +
+      '<div class="mhd-title">🌱 내 모찌 · <b>Lv.' + lv.lv + '</b> <span class="mhd-stage-name">' + esc(lv.name) + '</span></div>' +
+      '<button type="button" class="mhd-info-btn" data-act="pet-go-profile" aria-label="내정보로 가기">내정보 <span aria-hidden="true">›</span></button>' +
+    '</div>' +
+    '<div class="mhd-meta"><span>🪙 보유 ' + nfmt(PET.coins) + '코인</span><span class="mhd-sep" aria-hidden="true">·</span><span>' + streakTxt + '</span><span class="mhd-sep" aria-hidden="true">·</span><span>✨ ' + esc(xpLeft) + '</span>' + (petActiveFriend() ? '<span class="mhd-sep" aria-hidden="true">·</span>' + petPalNameHTML() : '') + '</div>' +
+    '<div class="mhd-stage has-seoul" id="mozziHomeStage">' + petStageSceneHTML() +
+      '<button type="button" class="mhd-mz-tap" data-act="pet-tap" aria-label="모찌 쓰다듬기"></button>' +
+    '</div>' +
+    (typeof tamaPanelHTML === 'function' ? tamaPanelHTML() : '') +
+    '<div class="mhd-grid">' +
+      '<button type="button" class="mhd-tile" data-act="pet-go-decorate"><span class="mhd-tile-t">👕 모찌 꾸미기 <i aria-hidden="true">›</i></span><span class="mhd-tile-d">옷장 · 배경 · 소품</span></button>' +
+      '<button type="button" class="mhd-tile pink" data-act="pet-go-learn"><span class="mhd-tile-t">⭐ 코인 모으기</span><span class="mhd-tile-d">공부 · 글 · 퀴즈 보상</span></button>' +
+      '<button type="button" class="mhd-tile"' + goalAttrs + '><span class="mhd-tile-t">🎯 다음 목표 <i aria-hidden="true">›</i></span><span class="mhd-tile-d">' + esc(goalSub) + '</span></button>' +
+      '<button type="button" class="mhd-tile" data-act="pet-snack-stamp"><span class="mhd-tile-t">🍡 간식 주기 / 도장판 <i aria-hidden="true">›</i></span><span class="mhd-tile-d">100칸 도장판 · ' + PET.stamps + '/100</span></button>' +
+    '</div>' +
+    (st.broken ? '<div class="phc-recover mhd-recover">' + petRecoverBtnHTML(st, 'phc-recover-btn') + '<div class="phc-recover-note">' + esc(petRecoverNote(st)) + '</div></div>' : '');
+}
+
+/* ---------- 꾸미기: 다음 목표 · 2×2 카드 ---------- */
+function petNextGoal() {
+  const claim = PET_MILESTONES.filter(function (ms) { return petClaimable(ms.n); })[0];
+  if (claim) return { text: claim.n + '칸 비밀 보물상자 — 지금 열 수 있어요!', act: 'pet-go-stamps' };
+  const afford = PET_ITEMS.filter(function (it) { return !petIsUnlocked(it) && it.price && it.price <= PET.coins; }).sort(function (a, b) { return b.price - a.price; })[0];
+  if (afford) return { text: '지금 살 수 있어요: ' + afford.emoji + ' ' + afford.name + ' (🪙 ' + afford.price + ')', act: 'pet-go-shop', cat: afford.cat };
+  const nextMs = PET_MILESTONES.filter(function (ms) { return !petClaimed(ms.n); })[0];
+  if (nextMs) return { text: '다음 ' + nextMs.n + '칸 비밀 보물상자 · 도장 ' + Math.max(0, nextMs.n - PET.stamps) + '개 더 모으면 열 수 있어요!', act: 'pet-go-stamps' };
+  return { text: '모든 보물상자를 열었어요! 꾸미기를 마음껏 즐겨 보세요 🎉', act: 'pet-tab', tab: 'shop' };
+}
+
+/* ---- mochiHTML 호환 래퍼 (퀴즈 · 산책 · 인트로 등에서 사용) ---- */
 function mochiHTML(extraClass) {
-  const eq = st.equip();
-  const head = ITEM_MAP[eq.head] || ITEM_MAP.sprout;
-  const wear = ITEM_MAP[eq.wear] || ITEM_MAP.season;
-  const prop = ITEM_MAP[eq.prop] || ITEM_MAP.none;
-  const col = ITEM_MAP[eq.color] || ITEM_MAP.cream;
-  const cls = col.special ? ' special-' + col.special : '';
-  const style = col.hex ? '--mc:' + col.hex + ';--mc2:' + col.hex2 + ';' : '';
-  const headHtml = (head && head.id !== 'none') ? '<span class="m-head">' + head.emoji + '</span>' : '';
-  const propFace = (prop && prop.pos === 'face') ? '<span class="m-face">' + prop.emoji + '</span>' : '';
-  const propHalo = (prop && prop.pos === 'head') ? '<span class="m-halo">' + prop.emoji + '</span>' : '';
-  const propSide = (prop && prop.pos === 'side') ? '<span class="m-prop">' + prop.emoji + '</span>' : '';
-  const wearHtml = wear ? '<span class="m-wear">' + wear.emoji + '</span>' : '';
-  return '<div class="mochi' + cls + (extraClass ? ' ' + extraClass : '') + '" style="' + style + '">' +
-    headHtml +
-    '<div class="m-body"><span class="m-eye l"></span><span class="m-eye r"></span><span class="m-blush l"></span><span class="m-blush r"></span><span class="m-mouth"></span>' + propFace + '</div>' +
-    propHalo + propSide + wearHtml + '</div>';
+  return mozziSVG({ cls: extraClass || '', outfit: wxOutfit(), pet: petEquipForSVG() });
+}
+
+/* ---- 무대 반응(쓰다듬기 등) + 하트 버스트 ---- */
+function popStageHearts(n) {
+  const stage = document.getElementById('petStage'); if (!stage) return;
+  for (let i = 0; i < (n || 3); i++) {
+    const h = document.createElement('span'); h.className = 'pet-heart';
+    h.textContent = ['💖', '💕', '✨'][i % 3];
+    h.style.left = (36 + Math.random() * 28) + '%';
+    h.style.bottom = (40 + Math.random() * 18) + '%';
+    h.style.animationDelay = (i * 0.08) + 's';
+    stage.appendChild(h);
+    setTimeout(function () { h.remove(); }, 1200);
+  }
+}
+function stageReact(line, hearts) {
+  PET.reaction = { at: Date.now(), line: line || '' };
+  render();
+  if (hearts) popStageHearts(hearts);
+}
+function stageTap() {
+  const t = tamaNow();
+  if (!t.sleeping) { t.happy = Math.min(100, t.happy + 2); tamaSave(t); }
+  const lines = ['모찌가 기뻐해! 💖', '또 쓰다듬어 줘~', '오늘도 함께해요! ✨', '모찌가 방글방글 😊'];
+  stageReact(lines[Math.floor(Math.random() * lines.length)], 4);
 }
 
 /* ------------------------------------------------------------------ *
@@ -728,93 +2395,12 @@ function render() {
 }
 
 /* ---------- 홈 ---------- */
-function gaugeHTML(cls, emoji, label, v) {
-  return '<div class="gauge ' + cls + (v <= 30 ? ' warn' : '') + '"><div class="g-head"><span>' + emoji + ' ' + label + '</span><b>' + v + '</b></div>' +
-    '<div class="g-bar"><i style="width:' + v + '%"></i></div></div>';
-}
-
 function renderHome() {
-  const xp = st.xp(); const L = levelInfo(xp);
-  const t = tamaNow();
   const world = currentWorld();
-  const streak = streakDisplay();
-  const petId = lsGet(K.activePet, null);
-  const petObj = PETS.find((p) => p.id === petId) || null;
-  const env = envBadges();
-  const stamps = st.stamps(); const coins = st.coins(); const snacks = st.snacks();
-  const poops = t.sleeping ? 0 : (t.clean <= 40 ? 2 : t.clean <= 65 ? 1 : 0);
-  const eq = st.equip();
-  const bgProps = (eq.bg || []).slice(0, 3).map((id, i) => { const it = ITEM_MAP[id]; return it ? '<span class="bgprop p' + (i + 1) + '">' + it.emoji + '</span>' : ''; }).join('');
   const checked = lsGet(K.checkin, '') === ymd();
   const lost = num(K.streakLost, 0);
-  const nextChest = CHESTS.find((c) => !(lsGet(K.milestones, {})[c.n]));
-  const afford = ITEMS.filter((i) => i.price > 0 && i.price <= coins && !st.unlocked()[i.id]).length;
-  const goalText = nextChest ? (nextChest.n + '칸 보물상자까지 ' + Math.max(0, nextChest.n - stamps) + '칸') : '상점에서 아이템을 사 볼까요?';
 
-  const stage =
-    '<div class="stage" id="homeStage">' +
-      '<img class="stage-bg" src="assets/bg/' + world.file + '" alt="' + esc(world.name) + ' 배경">' +
-      '<div class="stage-shade"></div>' +
-      '<div class="stage-row top">' +
-        '<button class="sbadge loc" type="button" data-act="travel">📍 ' + world.emoji + ' ' + esc(world.name) + ' ▾</button>' +
-        '<span class="sbadge env">' + env + '</span>' +
-      '</div>' +
-      '<span class="house-art" aria-hidden="true">' + L.houseEmoji + '</span>' +
-      '<button class="sbadge house" type="button" data-act="house">🏠 Lv.' + L.lv + ' ' + esc(L.house) + '</button>' +
-      bgProps +
-      (t.sleeping ? '<div class="sleep-veil"></div><div class="zzz">💤<i>Zzz</i></div>' : '') +
-      '<div class="stage-shadow"></div>' +
-      '<div class="stage-mochi" id="stageMochi" data-act="pet" role="button" tabindex="0" aria-label="모찌 쓰다듬기">' + mochiHTML() + '</div>' +
-      (petObj && !t.sleeping ? '<button class="pet-friend" type="button" data-act="play-pet" aria-label="' + esc(petObj.name) + '와 놀기"><span>' + petObj.emoji + '</span></button>' : '') +
-      (poops >= 1 ? '<button class="poop p1" type="button" data-act="poop" aria-label="응가 치우기">💩</button>' : '') +
-      (poops >= 2 ? '<button class="poop p2" type="button" data-act="poop" aria-label="응가 치우기">💩</button>' : '') +
-      '<div id="stageBubble" class="bubble hidden"></div>' +
-    '</div>';
-
-  const petCard =
-    '<div class="card pet-card">' +
-      '<div class="card-head">' +
-        '<div class="pet-title"><span class="mini-mochi">' + (itemEmoji(eq.head) || '🌱') + '</span><div><div class="kicker">🌱 내 모찌</div><div class="h-title">Lv.' + L.lv + ' ' + L.name + '</div></div></div>' +
-        '<span class="xp-tag">✨ ' + xp + ' XP</span>' +
-      '</div>' +
-      '<div class="chips-row">' +
-        '<span class="stat-chip">🪙 <b>' + coins + '</b></span>' +
-        '<span class="stat-chip streak">' + streak.text + '</span>' +
-        '<span class="stat-chip">' + (L.next != null ? '✨ 다음 레벨까지 ' + (L.next - xp) + ' XP' : '✨ 최고 레벨') + '</span>' +
-        (petObj ? '<span class="stat-chip">🐾 ' + petObj.name + '</span>' : '') +
-      '</div>' +
-      stage +
-      '<div class="xp-wrap">' +
-        '<div class="xp-top"><span>Lv.' + L.lv + ' ' + L.name + '</span><span>' + (L.next != null ? xp + ' / ' + L.next + ' XP' : 'MAX') + '</span></div>' +
-        '<div class="xp-bar"><i style="width:' + L.pct + '%"></i></div>' +
-        '<div class="xp-note">' + (L.next != null ? '다음 레벨까지 ' + (L.next - xp) + ' XP · 다음 집: ' + L.nextHouseEmoji + ' ' + L.nextHouse : '최고 레벨이에요! 👑 ' + L.house) + '</div>' +
-      '</div>' +
-      '<div class="tama-panel">' +
-        '<div class="tama-grid">' +
-          gaugeHTML('hunger', '🍚', '배고픔', t.hunger) +
-          gaugeHTML('happy', '💖', '기분', t.happy) +
-          gaugeHTML('clean', '🧼', '청결', t.clean) +
-          gaugeHTML('energy', '💤', '체력', t.energy) +
-        '</div>' +
-        '<div class="care-row">' +
-          '<button class="care c-feed" type="button" data-act="feed"><span>🍚</span><b>밥 주기</b><i>간식 ' + snacks + '개</i></button>' +
-          '<button class="care c-play" type="button" data-act="play"><span>🎾</span><b>놀아 주기</b><i>기분 +25</i></button>' +
-          '<button class="care c-wash" type="button" data-act="wash"><span>🫧</span><b>씻겨 주기</b><i>청결 +30</i></button>' +
-          '<button class="care c-sleep" type="button" data-act="sleep"><span>' + (t.sleeping ? '☀️' : '🌙') + '</span><b>' + (t.sleeping ? '깨우기' : '재우기') + '</b><i>' + (t.sleeping ? '체력 회복' : '체력 +14/h') + '</i></button>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
-
-  const tiles =
-    '<div class="tile-grid">' +
-      '<button class="tile t-deco" type="button" data-go="decorate"><span class="t-emoji">👕</span><b>모찌 꾸미기</b><i>옷장 · 배경 · 소품</i></button>' +
-      '<button class="tile t-learn" type="button" data-go="learn"><span class="t-emoji">⭐</span><b>코인 모으기</b><i>학습·퀴즈로 코인·간식 모으기</i></button>' +
-      '<button class="tile t-goal" type="button" data-act="goal"><span class="t-emoji">🎯</span><b>다음 목표</b><i>' + goalText + (afford ? ' · 살 수 있는 아이템 ' + afford + '개' : '') + '</i></button>' +
-      '<button class="tile t-stamp" type="button" data-go="stamps"><span class="t-emoji">🔖</span><b>100칸 도장판</b><i>' + stamps + '/100 · 간식 ' + snacks + '개</i></button>' +
-    '</div>';
-
-  const restore = lost > 0 ?
-    '<div class="restore-box"><span>🩹 연승이 끊겼어요 · 잃은 연승 ' + lost + '일</span><button type="button" data-act="restore">300코인으로 복구</button></div>' : '';
+  const petCard = '<div class="pet-home-card mw-orig" id="petHomeCard">' + petHomeCardInner() + '</div>';
 
   const checkin =
     '<div class="card checkin-card">' +
@@ -825,8 +2411,8 @@ function renderHome() {
   const worldStrip =
     '<div class="card">' +
       '<div class="sec-row"><b>🌍 세계 배경 빠른 이동</b><button class="link" type="button" data-go="decorate">전체 보기 ›</button></div>' +
-      '<div class="world-strip">' + ALL_WORLDS.map((w) =>
-        '<button class="w-mini' + (world.key === w.key ? ' on' : '') + '" type="button" data-world="' + w.key + '"><img src="assets/bg/' + w.file + '" alt="' + esc(w.name) + '" loading="eager"><span>' + w.emoji + ' ' + esc(w.name) + '</span></button>'
+      '<div class="world-strip">' + WORLDS.map((w) =>
+        '<button class="w-mini' + (world.key === w.key ? ' on' : '') + '" type="button" data-world="' + w.key + '"><img src="' + w.file + '" alt="' + esc(w.name) + '" loading="eager"><span>' + w.emoji + ' ' + esc(w.name) + '</span></button>'
       ).join('') + '</div>' +
     '</div>';
 
@@ -837,9 +2423,9 @@ function renderHome() {
       '<span class="welcome-play">▶</span>' +
     '</button>';
 
-  const note = '<p class="edition-note">ℹ️ 모찌월드 웹 에디션 — 제작명세서와 실제 에셋 21개(배경 8 · 음성 13)로 다시 만든 단독 웹 앱이에요. 외부 서버·AI 호출 없이 이 브라우저에만 저장돼요. <button class="link" type="button" data-act="about">자세히</button></p>';
+  const note = '<p class="edition-note">ℹ️ 모찌월드 웹 에디션 — 유은이의 원본 「테스트 용 🌀💓 2」 캐릭터·집·무대 렌더링을 그대로 옮겼어요. 외부 서버·AI 호출 없이 이 브라우저에만 저장돼요. <button class="link" type="button" data-act="about">자세히</button></p>';
 
-  return petCard + tiles + restore + checkin + worldStrip + welcome + note;
+  return petCard + checkin + worldStrip + welcome + note;
 }
 function itemEmoji(id) { const it = ITEM_MAP[id]; return it ? it.emoji : ''; }
 
@@ -922,28 +2508,25 @@ function renderLearn() {
 
 /* ---------- 꾸미기 ---------- */
 function decoStageHTML() {
-  const world = currentWorld(); const eq = st.equip();
-  const bgProps = (eq.bg || []).slice(0, 3).map((id, i) => { const it = ITEM_MAP[id]; return it ? '<span class="bgprop p' + (i + 1) + '">' + it.emoji + '</span>' : ''; }).join('');
-  return '<div class="stage deco-stage" id="decoStage">' +
-    '<img class="stage-bg" src="assets/bg/' + world.file + '" alt="' + esc(world.name) + ' 배경">' +
-    '<div class="stage-shade"></div>' +
-    '<div class="stage-row top"><span class="sbadge loc">📍 ' + world.emoji + ' ' + esc(world.name) + '</span><span class="sbadge env">' + envBadges() + '</span></div>' +
-    bgProps +
-    '<div class="stage-shadow"></div>' +
-    '<div class="stage-mochi" data-act="pet" role="button" aria-label="모찌 쓰다듬기">' + mochiHTML() + '</div>' +
+  return '<div class="mhd-stage has-seoul deco-mw mw-orig" id="mozziHomeStage">' + petStageSceneHTML() +
+    '<button type="button" class="mhd-mz-tap" data-act="pet-tap" aria-label="모찌 쓰다듬기"></button>' +
   '</div>';
 }
 
 function bgGridHTML() {
   const cur = currentWorld().key;
-  return '<div class="bg-grid">' + ALL_WORLDS.map((w) =>
-    '<button type="button" class="bg-card' + (cur === w.key ? ' on' : '') + '" data-world="' + w.key + '" aria-label="' + esc(w.name) + ' 배경으로 바꾸기">' +
-      '<img src="assets/bg/' + w.file + '" alt="' + esc(w.name) + '" loading="eager">' +
-      (cur === w.key ? '<span class="bg-on">✓ 사용 중</span>' : '') +
-      '<span class="bg-name">' + w.emoji + ' ' + esc(w.name) + '</span>' +
-    '</button>'
-  ).join('') + '</div>' +
-  '<p class="muted" style="margin:8px 2px 0">🖼️ 배경 사진 8곳 — 꾸미기에서는 8곳 모두 자유롭게 바꿀 수 있어요. (홈의 위치 배지로 여행지에 가면 레벨이 낮은 곳은 잠겨 있어요)</p>';
+  const def = petDefaultWorld();
+  return '<div class="bg-grid">' + PET_STAGE_BGS.map((w) => {
+    const locked = w.minLv > def.minLv;
+    const on = cur === w.key;
+    const nm = w.loc.replace(/^[^ ]+ /, '');
+    return '<button type="button" class="bg-card' + (on ? ' on' : '') + (locked ? ' locked' : '') + '" data-world="' + w.key + '" aria-label="' + esc(nm) + ' 배경으로 바꾸기"' + (locked ? ' aria-disabled="true"' : '') + '>' +
+      '<img src="' + w.img + '" alt="' + esc(nm) + '" loading="eager">' +
+      (on ? '<span class="bg-on">✓ 사용 중</span>' : (locked ? '<span class="bg-on lock">🔒 Lv.' + w.minLv + '</span>' : '')) +
+      '<span class="bg-name">' + w.loc + '</span>' +
+    '</button>';
+  }).join('') + '</div>' +
+  '<p class="muted" style="margin:8px 2px 0">🖼️ 세계 배경 7곳 — 내 레벨 이하 여행지는 자유롭게 바꿀 수 있고, 더 높은 곳은 레벨이 오르면 열려요. (경복궁은 산책길 전용 배경이에요)</p>';
 }
 
 function avatarRowHTML() {
@@ -989,22 +2572,17 @@ function shopHTML() {
 
 function petGridHTML() {
   const owned = lsGet(K.pets, []); const active = lsGet(K.activePet, null);
-  return '<div class="pet-grid">' + PETS.map((p) => {
+  return '<div class="pet-grid">' + PET_FRIENDS.map((p) => {
     const has = owned.includes(p.id); const on = active === p.id;
     return '<button type="button" class="pet-card2' + (has ? ' owned' : '') + (on ? ' active' : '') + '" data-act="pet-pick" data-pet="' + p.id + '">' +
-      '<span class="pe">' + p.emoji + '</span><b>' + p.name + '</b>' +
-      '<i>' + (on ? '✓ 함께 다니는 중' : has ? '🐾 눌러서 데리기' : '🪙 ' + PET_PRICE + '코인 입양') + '</i></button>';
+      '<span class="pe">' + petFriendSVG(p.id) + '</span><b>' + esc(p.name) + '</b>' +
+      '<i>' + (on ? '✓ 함께 다니는 중' : has ? '🐾 눌러서 데리기' : '🪙 ' + PET_FRIEND_PRICE + '코인 입양') + '</i></button>';
   }).join('') + '</div>' +
-  '<p class="muted" style="margin:8px 2px 0">펫 친구는 500코인으로 입양할 수 있어요. 데리고 있으면 무대와 산책길에서 모찌 뒤를 따라와요!</p>';
+  '<p class="muted" style="margin:8px 2px 0">펫 친구는 ' + PET_FRIEND_PRICE + '코인으로 입양할 수 있어요. 데리고 있으면 무대 오른쪽 아래와 산책길에서 함께 다녀요!</p>';
 }
 
 function houseListHTML() {
-  const lv = levelInfo(st.xp()).lv;
-  return '<div class="house-list">' + LEVELS.map((L) => {
-    const cls = L.lv === lv ? 'cur' : L.lv < lv ? 'done' : 'future';
-    const label = L.lv === lv ? '🏠 지금 우리 집' : L.lv < lv ? '✓ 지나왔어요' : L.lv === lv + 1 ? '다음 집' : '🔒 Lv.' + L.lv;
-    return '<div class="house-row ' + cls + '"><span class="he">' + L.he + '</span><span class="hn">' + L.name + ' <small style="font-weight:600;color:var(--muted)">· ' + L.house + '</small></span><span class="hl">' + label + '</span></div>';
-  }).join('') + '</div>';
+  return '<div class="mw-orig">' + petHouseTiersHTML() + '</div>';
 }
 
 function renderDecorate() {
@@ -1356,29 +2934,12 @@ function renderStamps() {
 
 function afterRender() {
   if (activeTab === 'create') bindCreate();
+  if (activeTab === 'home' || activeTab === 'decorate') petStageAfter();
 }
 
 /* ------------------------------------------------------------------ *
  * 10. 홈 동작 (다마고치 · 출석 · 연승 복구)
  * ------------------------------------------------------------------ */
-let bubbleTimer = null;
-function sayOnStage(text) {
-  const b = $('#stageBubble'); if (!b) return;
-  b.textContent = text; b.classList.remove('hidden');
-  clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => b.classList.add('hidden'), 2300);
-}
-function popHearts(el, n) {
-  const stage = el && el.closest ? el.closest('.stage') : null; if (!stage) return;
-  for (let i = 0; i < (n || 3); i++) {
-    const h = document.createElement('span'); h.className = 'heart-pop';
-    h.textContent = ['💖', '💕', '✨'][i % 3];
-    h.style.left = (36 + Math.random() * 28) + '%'; h.style.bottom = (70 + Math.random() * 30) + 'px';
-    stage.appendChild(h);
-    setTimeout(() => h.remove(), 1150);
-  }
-}
-
 function careAction(act) {
   const t = tamaNow();
   if (act === 'sleep') {
@@ -1388,19 +2949,20 @@ function careAction(act) {
       t.sleeping = false; t.sleepAt = 0;
       const bonus = firstCareBonus(t);
       tamaSave(t);
-      render(); sayOnStage('☀️ 잘 잤어! 푹 잤지~');
+      stageReact('☀️ 잘 잤어! 푹 잤지~', 2);
       toast('☀️ 깨우기! 체력 +' + Math.max(25, Math.round(14 * hrs)) + (bonus ? ' · 오늘 첫 돌봄 +5 XP · +3🪙' : ''));
     } else {
       t.sleeping = true; t.sleepAt = Date.now();
       tamaSave(t);
-      render(); toast('🌙 모찌가 잠들었어요. 자는 동안 체력이 시간당 14씩 회복돼요');
+      stageReact('🌙 모찌가 잠들었어요 💤');
+      toast('🌙 모찌가 잠들었어요. 자는 동안 체력이 시간당 14씩 회복돼요');
     }
     return;
   }
   if (t.sleeping) { toast('쉿~ 자고 있어요 💤'); return; }
 
   if (act === 'feed') {
-    if (t.hunger >= 100) { sayOnStage('배불러~ 😋'); toast('🍚 배불러~ 간식은 조금 있다가!'); return; }
+    if (t.hunger >= 100) { stageReact('배불러~ 😋', 1); toast('🍚 배불러~ 간식은 조금 있다가!'); return; }
     if (st.snacks() < 1) { toast('🍡 간식이 없어요! 학습·퀴즈·출석으로 간식을 모아 보세요'); return; }
     t.hunger = Math.min(100, t.hunger + 25);
     t.happy = Math.min(100, t.happy + 5);
@@ -1409,20 +2971,18 @@ function careAction(act) {
     tamaSave(t);
     const r = applyReward('feed');
     playVoice('snack');
-    render(); sayOnStage('냠냠! 고마워~');
-    popHearts($('#stageMochi'), 2);
+    stageReact('냠냠! 고마워~', 2);
     toast('🍚 냠냠! 배고픔 +25 · 기분 +5 · +' + r.xp + ' XP' + (bonus ? ' · 첫 돌봄 +5 XP · +3🪙' : '') + (r.leveled ? ' · 🎉 레벨 업!' : ''));
     return;
   }
   if (act === 'play') {
-    if (t.energy <= 25) { sayOnStage('헉헉 조금 지쳤어'); toast('💤 체력이 낮아요! 잠깐 재워 주세요'); return; }
+    if (t.energy <= 25) { stageReact('헉헉 조금 지쳤어'); toast('💤 체력이 낮아요! 잠깐 재워 주세요'); return; }
     t.happy = Math.min(100, t.happy + 25);
     t.energy = Math.max(8, t.energy - 8);
     t.careCount = (t.careCount || 0) + 1;
     const bonus = firstCareBonus(t);
     tamaSave(t);
-    render(); sayOnStage('신나! 한 번 더! 🎾');
-    popHearts($('#stageMochi'), 3);
+    stageReact('신나! 한 번 더! 🎾', 3);
     toast('🎾 놀아 주기! 기분 +25 · 체력 −8' + (bonus ? ' · 첫 돌봄 +5 XP · +3🪙' : ''));
     return;
   }
@@ -1432,25 +2992,18 @@ function careAction(act) {
     t.careCount = (t.careCount || 0) + 1;
     const bonus = firstCareBonus(t);
     tamaSave(t);
-    render(); sayOnStage('뽀드득! 깨끗해졌어 🫧');
+    stageReact('뽀드득! 깨끗해졌어 🫧', 2);
     toast('🫧 씻겨 주기! 청결 +30 · 기분 +8' + (bonus ? ' · 첫 돌봄 +5 XP · +3🪙' : ''));
     return;
   }
   if (act === 'poop') {
     t.clean = Math.min(100, t.clean + 20);
     tamaSave(t);
-    render(); sayOnStage('치워 줘서 고마워! ✨');
+    stageReact('치워 줘서 고마워! ✨');
     toast('🧻 응가·먼지 치우기! 청결 +20');
     return;
   }
-  if (act === 'pet') {
-    t.happy = Math.min(100, t.happy + 5);
-    tamaSave(t);
-    render();
-    const lines = ['모찌가 기뻐해! 💖', '냠냠, 또 쓰다듬어 줘~', '오늘도 함께해요! ✨', '기분 +5!', '모찌가 방글방글 😊'];
-    sayOnStage(lines[Math.floor(Math.random() * lines.length)]);
-    popHearts($('#stageMochi'), 4);
-  }
+  if (act === 'pet') { stageTap(); }
 }
 
 function petFriendPlay() {
@@ -1458,8 +3011,7 @@ function petFriendPlay() {
   if (t.sleeping) { toast('쉿~ 자고 있어요 💤'); return; }
   t.happy = Math.min(100, t.happy + 5);
   tamaSave(t);
-  render(); sayOnStage('펫 친구와 신나게 놀았어! 🐾');
-  popHearts($('#stageMochi'), 3);
+  stageReact('펫 친구와 신나게 놀았어! 🐾', 3);
   toast('🐾 펫 친구와 놀기! 기분 +5');
 }
 
@@ -1491,34 +3043,9 @@ function showLevelUpSheet(info) {
   });
 }
 
-function openTravelSheet() {
-  const lv = levelInfo(st.xp()).lv;
-  const effKey = currentWorld().key;
-  const defKey = defaultWorldKey();
-  const rows = WORLDS.map((w) => {
-    const isCur = w.key === effKey;
-    const can = lv >= w.lv;
-    const state = isCur ? '✓ 현재 위치' : can ? '이동 가능 ›' : '🔒 Lv.' + w.lv + ' 달성 시 열림';
-    return '<button type="button" class="travel-item' + (isCur ? ' cur' : '') + (can ? '' : ' locked') + '" data-trv="' + w.key + '"' + (can ? '' : ' disabled') + '>' +
-      '<img src="assets/bg/' + w.file + '" alt="' + esc(w.name) + '">' +
-      '<span class="ti-txt"><b>' + w.emoji + ' ' + esc(w.name) + '</b><span>' + esc(w.sub) + ' · ' + w.lvLabel + '</span></span>' +
-      '<span class="ti-state">' + state + '</span></button>';
-  }).join('');
-  openSheet({
-    kicker: '✈️ TRAVEL', title: '✈️ 여행지 고르기',
-    body: '<div class="travel-list">' + rows + '</div>' +
-      '<p class="muted" style="margin:10px 2px 0">여행지를 고르면 <b>배경만</b> 바뀌고 레벨·XP·코인·집은 그대로예요.</p>',
-    foot: '<button class="btn ghost" type="button" data-trv="default">🏠 내 레벨 기본 배경으로</button>',
-  });
-}
+function openTravelSheet() { petShowTravelPicker(); }
 
-function openHouseSheet() {
-  openSheet({
-    kicker: '🏠 MY HOUSE', title: '모찌의 집 진화 단계',
-    body: houseListHTML() + '<p class="muted" style="margin:10px 2px 0">레벨이 오르면 집도 함께 진화해요. 지금은 Lv.' + levelInfo(st.xp()).lv + ' ' + levelInfo(st.xp()).houseEmoji + ' ' + levelInfo(st.xp()).house + '에 살고 있어요.</p>',
-    foot: '<button class="btn primary" type="button" data-sheet-close>닫기</button>',
-  });
-}
+function openHouseSheet() { petShowHouseTiers(); }
 
 function openAvatarSheet() {
   const cur = clamp(num(K.avatar, 1), 1, 10);
@@ -1559,7 +3086,7 @@ function openAboutSheet() {
         '<li>💾 모든 기록은 이 브라우저(localStorage)에만 저장돼요. 서버가 없어요.</li>' +
         '<li>🔌 외부 인터넷·외부 AI 호출이 없어요. "4컷 만화" 등은 내장 템플릿·캔버스 규칙으로 만들어요.</li>' +
         '<li>🏛️ <b>학습</b> 탭 맨 위의 <b>라운지 15</b>는 실제 3D 도서관(lounge15/index.html)으로 이어져요.</li>' +
-        '<li>📦 원본 14,175줄 앱의 모든 기능을 담지는 못했어요 — 6과목 195단원 대신 대표 6단원, 아이템 68종 대신 50종, 필터 영상·랭킹·커뮤니티 피드 등은 간단히 줄였어요.</li>' +
+        '<li>📦 원본 14,175줄 앱의 렌더링(모찌 캐릭터·집 10단계·무대·꾸미기 아이템 76종·펫 친구 8종)은 원문 그대로 옮겼고, 6과목 195단원 대신 대표 6단원, 필터 영상·랭킹·커뮤니티 피드 등은 간단히 줄였어요.</li>' +
         '<li>🎵 배경 하프 음악·날씨 서버 연동은 이 웹판에서 빠졌어요.</li>' +
       '</ul></div>',
     foot: '<button class="btn primary" type="button" data-sheet-close>알겠어!</button>',
@@ -2038,6 +3565,21 @@ function handleAction(act, el) {
     case 'sleep': careAction('sleep'); break;
     case 'poop': careAction('poop'); break;
     case 'play-pet': petFriendPlay(); break;
+    case 'pet-tap': stageTap(); break;
+    case 'pet-pal-tap': petFriendPlay(); break;
+    case 'pet-house-tiers': petShowHouseTiers(); break;
+    case 'pet-travel-picker': petShowTravelPicker(); break;
+    case 'pet-travel-go': { const key = el.dataset.world; if (petWorldSet(key)) { closeSheet(); render(); } break; }
+    case 'pet-travel-default': { petWorldSet(petDefaultWorld().key); closeSheet(); render(); break; }
+    case 'close-modal': closeSheet(); render(); break;
+    case 'pet-recover-streak': restoreStreak(); render(); break;
+    case 'pet-go-decorate': setTab('decorate'); break;
+    case 'pet-go-learn': setTab('learn'); break;
+    case 'pet-go-stamps': setTab('stamps'); break;
+    case 'pet-go-profile': openAvatarSheet(); break;
+    case 'pet-snack-stamp': setTab('stamps'); break;
+    case 'pet-go-shop': decoSeg = 'shop'; if (el.dataset.cat && ['head', 'wear', 'prop', 'color', 'bg'].indexOf(el.dataset.cat) >= 0) shopCat = el.dataset.cat; setTab('decorate'); break;
+    case 'pet-tab': { const tb = el.dataset.tab === 'shop' ? 'decorate' : (el.dataset.tab || 'home'); if (tb === 'decorate') decoSeg = 'shop'; if (TABS.some((t) => t.id === tb)) setTab(tb); break; }
     case 'travel': openTravelSheet(); break;
     case 'house': openHouseSheet(); break;
     case 'checkin': doCheckin(); break;
@@ -2149,17 +3691,18 @@ function handleAction(act, el) {
 
 function onViewClick(e) {
   const t = e.target;
+  const a = t.closest('[data-act]');
+  if (a) { handleAction(a.dataset.act, a); return; }
   const go = t.closest('[data-go]');
   if (go) { setTab(go.dataset.go); return; }
   const w = t.closest('[data-world]');
   if (w) { chooseWorld(w.dataset.world); return; }
-  const a = t.closest('[data-act]');
-  if (a) { handleAction(a.dataset.act, a); return; }
 }
 
 function onSheetClick(e) {
   const t = e.target;
   if (t.closest('[data-sheet-close]')) { closeSheet(); return; }
+  const dact = t.closest('[data-act]'); if (dact) { handleAction(dact.dataset.act, dact); return; }
   const qopt = t.closest('[data-qopt]'); if (qopt) { answerQuiz(Number(qopt.dataset.qopt)); return; }
   const qnext = t.closest('[data-qnext]'); if (qnext) { nextQuiz(); return; }
   const qact = t.closest('[data-qact]');
@@ -2234,13 +3777,15 @@ function liveTick() {
  * 14. 초기화
  * ------------------------------------------------------------------ */
 function init() {
+  migrateLegacy();
   bindGlobal();
   const hash = (location.hash || '').replace('#', '');
   activeTab = TABS.some((t) => t.id === hash) ? hash : 'home';
   render();
   setInterval(liveTick, 45000);
   window.__mozzi = {
-    version: 1,
+    version: 2,
+    refresh: function () { render(); },
     quizAnswer: function () { return (quizRun && quizRun.qs[quizRun.idx]) ? quizRun.qs[quizRun.idx].a : -1; },
     state: function () {
       const L = levelInfo(st.xp());

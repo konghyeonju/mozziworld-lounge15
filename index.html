@@ -10,6 +10,230 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- 3D 입체 새싹 모찌 전용 그라데이션 (영상 속 캐릭터 질감) -->
+    <radialGradient id="gMozziSkin" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="42%" stop-color="#FFFDF9"/>
+      <stop offset="72%" stop-color="#F4EDFF"/>
+      <stop offset="91%" stop-color="#E3D7F6"/>
+      <stop offset="100%" stop-color="#D0C1EC"/>
+    </radialGradient>
+    <radialGradient id="gMozziLim" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#FBF7FF"/>
+      <stop offset="100%" stop-color="#E2D6F4"/>
+    </radialGradient>
+    <radialGradient id="gBlush" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF9CBB" stop-opacity=".9"/>
+      <stop offset="62%" stop-color="#FFB6CC" stop-opacity=".55"/>
+      <stop offset="100%" stop-color="#FFB6CC" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gGroundShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4B3C8E" stop-opacity=".32"/>
+      <stop offset="55%" stop-color="#4B3C8E" stop-opacity=".18"/>
+      <stop offset="100%" stop-color="#4B3C8E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gLeafL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D8FAAD"/>
+      <stop offset="52%" stop-color="#9FE274"/>
+      <stop offset="100%" stop-color="#5FB658"/>
+    </linearGradient>
+    <linearGradient id="gLeafR" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#CFF59F"/>
+      <stop offset="52%" stop-color="#8CDC68"/>
+      <stop offset="100%" stop-color="#58AF52"/>
+    </linearGradient>
+    <clipPath id="mzBodyClip"><ellipse cx="50" cy="58" rx="34.6" ry="31.6"/></clipPath>
+    <clipPath id="mzScarfClip"><path d="M13 80 Q50 72.8 87 80 L87 89 Q50 81.8 13 89 Z"/></clipPath>
+    <!-- 산책길 모찌 계절 의상 · 시간대 소품 그라데이션 -->
+    <linearGradient id="gSunglass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5E5796"/>
+      <stop offset="55%" stop-color="#37316A"/>
+      <stop offset="100%" stop-color="#1E1A3E"/>
+    </linearGradient>
+    <linearGradient id="gHatBrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF2CB"/>
+      <stop offset="100%" stop-color="#E9BD6E"/>
+    </linearGradient>
+    <linearGradient id="gHatCrown" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF7DC"/>
+      <stop offset="100%" stop-color="#EFC373"/>
+    </linearGradient>
+    <linearGradient id="gSpringShirt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFEAF4"/>
+      <stop offset="100%" stop-color="#FFC2DB"/>
+    </linearGradient>
+    <linearGradient id="gSummerShirt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C8EFFF"/>
+      <stop offset="100%" stop-color="#7BCEF6"/>
+    </linearGradient>
+    <linearGradient id="gAutumnKnit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F0CD99"/>
+      <stop offset="100%" stop-color="#BE884F"/>
+    </linearGradient>
+    <linearGradient id="gWinterCoat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C7DAF9"/>
+      <stop offset="100%" stop-color="#7C98D5"/>
+    </linearGradient>
+    <linearGradient id="gScarf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F4847A"/>
+      <stop offset="100%" stop-color="#CF4848"/>
+    </linearGradient>
+    <linearGradient id="gNightCloak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAB489"/>
+      <stop offset="100%" stop-color="#D1654B"/>
+    </linearGradient>
+    <!-- 꾸미기(모찌 꾸미기) 컬러 팔레트 · 의상/장식 그라데이션 -->
+    <radialGradient id="gPetSkinPink" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="42%" stop-color="#FFF7FB"/>
+      <stop offset="72%" stop-color="#FFE3EF"/>
+      <stop offset="91%" stop-color="#FFC2DA"/>
+      <stop offset="100%" stop-color="#F9A8C9"/>
+    </radialGradient>
+    <radialGradient id="gPetLimPink" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#FFF0F7"/>
+      <stop offset="100%" stop-color="#FFC9DE"/>
+    </radialGradient>
+    <radialGradient id="gPetSkinMint" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="42%" stop-color="#F7FFFB"/>
+      <stop offset="72%" stop-color="#DDF8EC"/>
+      <stop offset="91%" stop-color="#BCEFD9"/>
+      <stop offset="100%" stop-color="#9CE2C7"/>
+    </radialGradient>
+    <radialGradient id="gPetLimMint" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#ECFFF7"/>
+      <stop offset="100%" stop-color="#BFEEDB"/>
+    </radialGradient>
+    <radialGradient id="gPetSkinLav" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="42%" stop-color="#FBF8FF"/>
+      <stop offset="72%" stop-color="#E9E0FF"/>
+      <stop offset="91%" stop-color="#D2C2F6"/>
+      <stop offset="100%" stop-color="#B9A4EA"/>
+    </radialGradient>
+    <radialGradient id="gPetLimLav" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#F4EEFF"/>
+      <stop offset="100%" stop-color="#D4C5F5"/>
+    </radialGradient>
+    <radialGradient id="gPetSkinLemon" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="42%" stop-color="#FFFDF0"/>
+      <stop offset="72%" stop-color="#FFF7CF"/>
+      <stop offset="91%" stop-color="#FFEBA1"/>
+      <stop offset="100%" stop-color="#F7D97A"/>
+    </radialGradient>
+    <radialGradient id="gPetLimLemon" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#FFF9DC"/>
+      <stop offset="100%" stop-color="#FFE79E"/>
+    </radialGradient>
+    <radialGradient id="gPetSkinPeach" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="42%" stop-color="#FFF9F4"/>
+      <stop offset="72%" stop-color="#FFE7D8"/>
+      <stop offset="91%" stop-color="#FFCDB2"/>
+      <stop offset="100%" stop-color="#F7B694"/>
+    </radialGradient>
+    <radialGradient id="gPetLimPeach" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#FFF3EA"/>
+      <stop offset="100%" stop-color="#FFD2BB"/>
+    </radialGradient>
+    <radialGradient id="gPetSkinGalaxy" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="34%" stop-color="#E6E1FF"/>
+      <stop offset="66%" stop-color="#B8A6F2"/>
+      <stop offset="90%" stop-color="#8B78DC"/>
+      <stop offset="100%" stop-color="#6C5BC4"/>
+    </radialGradient>
+    <radialGradient id="gPetLimGalaxy" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#F4F0FF"/>
+      <stop offset="62%" stop-color="#C9BCF4"/>
+      <stop offset="100%" stop-color="#9C8CE2"/>
+    </radialGradient>
+    <radialGradient id="gPetSkinMatcha" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="42%" stop-color="#FAFFF4"/>
+      <stop offset="72%" stop-color="#E6F5D2"/>
+      <stop offset="91%" stop-color="#C9E6A8"/>
+      <stop offset="100%" stop-color="#A8D47E"/>
+    </radialGradient>
+    <radialGradient id="gPetLimMatcha" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#F0FADF"/>
+      <stop offset="100%" stop-color="#C6E2A2"/>
+    </radialGradient>
+    <radialGradient id="gPetSkinBlueberry" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="42%" stop-color="#F8F9FF"/>
+      <stop offset="72%" stop-color="#DFE5FF"/>
+      <stop offset="91%" stop-color="#B8C4F4"/>
+      <stop offset="100%" stop-color="#8E9EE4"/>
+    </radialGradient>
+    <radialGradient id="gPetLimBlueberry" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#EDF0FF"/>
+      <stop offset="100%" stop-color="#B6C2F0"/>
+    </radialGradient>
+    <radialGradient id="gPetSkinCotton" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="38%" stop-color="#FFF2FB"/>
+      <stop offset="66%" stop-color="#FFD9EE"/>
+      <stop offset="86%" stop-color="#DCE6FF"/>
+      <stop offset="100%" stop-color="#C4D4FF"/>
+    </radialGradient>
+    <radialGradient id="gPetLimCotton" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#FFE8F5"/>
+      <stop offset="100%" stop-color="#CFDCFF"/>
+    </radialGradient>
+    <radialGradient id="gPetSkinAurora" cx="34%" cy="26%" r="82%" fx="32%" fy="22%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="38%" stop-color="#EFFFF8"/>
+      <stop offset="64%" stop-color="#C4F2E0"/>
+      <stop offset="84%" stop-color="#C8D8FF"/>
+      <stop offset="100%" stop-color="#E0C8FF"/>
+    </radialGradient>
+    <radialGradient id="gPetLimAurora" cx="34%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="58%" stop-color="#DCF8EC"/>
+      <stop offset="100%" stop-color="#D2CCFF"/>
+    </radialGradient>
+    <linearGradient id="gPetWizardHat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9C7CFF"/>
+      <stop offset="100%" stop-color="#5B45B8"/>
+    </linearGradient>
+    <linearGradient id="gPetCrown" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF4B0"/>
+      <stop offset="48%" stop-color="#FFD147"/>
+      <stop offset="100%" stop-color="#E8A415"/>
+    </linearGradient>
+    <linearGradient id="gPetTiara" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#FFE3F1"/>
+      <stop offset="100%" stop-color="#FFB6DB"/>
+    </linearGradient>
+    <linearGradient id="gPetBeret" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF9CC0"/>
+      <stop offset="100%" stop-color="#D94F88"/>
+    </linearGradient>
+    <linearGradient id="gPetWizardCloak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7C5CD6"/>
+      <stop offset="100%" stop-color="#4B3A9C"/>
+    </linearGradient>
+    <linearGradient id="gPetRoyalCloak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE27A"/>
+      <stop offset="100%" stop-color="#E0A015"/>
+    </linearGradient>
+  </defs>
+</svg>
 <div id="phone">
   <header id="topbar">
     <button id="brandBtn" class="brand" type="button" aria-label="모찌월드 소개 보기">
