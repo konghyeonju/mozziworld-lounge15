@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF3E2">
+<meta name="description" content="모찌월드 웹 에디션 — 모찌를 키우고 배우고 만들고 산책하는 청소년 놀이터 (라운지 15 3D 도서관 포함)">
+<title>🌀 모찌월드 — 배우고 만들고 키우는 놀이터</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FFF1E0'/%3E%3Cpath d='M32 22c0-7 5-11 10-11-1 7-4 11-10 11z' fill='%236FBF73'/%3E%3Cellipse cx='32' cy='38' rx='19' ry='17' fill='%23FFF8EE' stroke='%23E8D5BC' stroke-width='2'/%3E%3Ccircle cx='25' cy='37' r='2.6' fill='%233B2A20'/%3E%3Ccircle cx='39' cy='37' r='2.6' fill='%233B2A20'/%3E%3Cellipse cx='20' cy='43' rx='3.4' ry='2' fill='%23FFB3C7'/%3E%3Cellipse cx='44' cy='43' rx='3.4' ry='2' fill='%23FFB3C7'/%3E%3Cpath d='M28 44c1.5 2 6.5 2 8 0' stroke='%233B2A20' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="phone">
+  <header id="topbar">
+    <button id="brandBtn" class="brand" type="button" aria-label="모찌월드 소개 보기">
+      <span class="logo">🌀</span><span class="brand-name">모찌월드</span>
+    </button>
+    <div class="top-right">
+      <span id="lvPill" class="pill lv-pill" title="내 모찌 레벨">Lv.1</span>
+      <button id="voiceBtn" class="pill voice-pill" type="button" aria-pressed="true" aria-label="모찌 목소리 켜기 또는 끄기">🔊 ON</button>
+      <button id="avatarBtn" class="avatar-btn" type="button" aria-label="프로필 아바타 고르기">🥚</button>
+    </div>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <nav id="tabbar" aria-label="하단 탭"></nav>
+</div>
+
+<div id="sheetRoot"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="confettiRoot" aria-hidden="true"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

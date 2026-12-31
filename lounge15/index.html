@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2C221B">
+<meta name="description" content="라운지 15 — 친구들과 같은 공간에서, 전 과목을 5~10분으로 압축해 배우는 3D 도서관 학습 라운지">
+<title>라운지 15 — 같이 공부하는 3D 도서관 라운지</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232C221B'/%3E%3Ccircle cx='32' cy='34' r='16' fill='%23FAF7F2'/%3E%3Cpath d='M32 18c0-6 5-9 9-9-1 6-4 9-9 9z' fill='%236FBF73'/%3E%3Ccircle cx='26' cy='33' r='2.4' fill='%2328221C'/%3E%3Ccircle cx='38' cy='33' r='2.4' fill='%2328221C'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><canvas id="glcanvas" aria-label="라운지 15 3D 도서관 공간"></canvas></div>
+
+<!-- 로딩 -->
+<div id="loader">
+  <div class="loader-card">
+    <div class="loader-kicker">LOUNGE 15</div>
+    <div class="loader-title">라운지 15</div>
+    <div class="loader-sub">도서관 문을 여는 중…</div>
+    <div class="loader-bar"><i id="loaderFill"></i></div>
+  </div>
+</div>
+
+<!-- 상단 바 -->
+<header id="topbar">
+  <div class="tb-left">
+    <div class="brand"><span class="brand-dot"></span>라운지 15</div>
+    <div id="rhythmPill" class="rhythm-pill" aria-live="polite"><span class="rp-dot"></span><span id="rhythmText">같이 집중 00:00</span></div>
+  </div>
+  <div class="tb-right">
+    <div id="demoBadge" class="demo-badge" title="지금 보이는 친구들은 실제 접속자가 아닌 체험용 친구예요"><span class="db-dot"></span>체험용 친구</div>
+    <button id="settingsBtn" class="icon-btn" type="button" aria-label="설정 열기" title="설정">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.36a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01A1.7 1.7 0 0 0 10.04 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01c.26.6.84 1 1.49 1.02H21a2 2 0 1 1 0 4h-.09c-.65.02-1.23.42-1.51 1.02z"/></svg>
+    </button>
+  </div>
+</header>
+<div id="subbar">
+  <a id="backToMozzi" class="back-mozzi" href="../index.html#learn" aria-label="모찌월드 학습 탭으로 돌아가기" title="모찌월드로 돌아가기">← 모찌월드</a>
+  <div id="demoStrip">지금 보이는 친구들은 실제 접속자가 아닌 <b>체험용 친구</b>예요</div>
+</div>
+
+<!-- 플로팅 미니 플레이어 -->
+<div id="miniPlayer" class="mini-player hidden" role="region" aria-label="음악 미니 플레이어">
+  <button id="mpToggle" class="mp-btn" type="button" aria-label="재생 또는 일시정지">⏸</button>
+  <div class="mp-meta">
+    <span class="mp-eq" id="mpEq"><i></i><i></i><i></i></span>
+    <span id="mpTitle" class="mp-title">모찌 모던록 송</span>
+  </div>
+  <button id="mpOpen" class="mp-ghost" type="button">목록</button>
+  <button id="mpClose" class="mp-close" type="button" aria-label="음악 끄기">✕</button>
+</div>
+
+<!-- 토스트 -->
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<!-- 조이스틱 -->
+<div id="joystick" aria-label="이동 조이스틱">
+  <div class="joy-ring"></div>
+  <div id="joyKnob"></div>
+  <span class="joy-hint">이동</span>
+</div>
+
+<!-- 하단 바 -->
+<nav id="bottombar" aria-label="하단 메뉴"></nav>
+
+<!-- 딤 배경 -->
+<div id="sheetBackdrop" class="sheet-backdrop"></div>
+
+<!-- 설정 시트 -->
+<section id="settingsSheet" class="sheet-wrap" aria-label="설정">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>설정</h2>
+      <button class="sheet-close" data-close="settingsSheet" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="sec">
+        <div class="sec-title">창밖 배경 <span class="sec-note">실사 사진 · 이 기기에 저장</span></div>
+        <div class="win-grid" id="winGrid"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-title">시간대 미리보기 <span class="sec-note">기기 시계에 따라 낮 · 노을 · 밤</span></div>
+        <div class="seg" id="timeSeg" role="tablist">
+          <button data-time="auto" type="button">자동</button>
+          <button data-time="day" type="button">낮</button>
+          <button data-time="sunset" type="button">노을</button>
+          <button data-time="night" type="button">밤</button>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="sec-title">내 캐릭터 <span class="sec-note">다음 입장에도 그대로</span></div>
+        <div class="char-grid" id="charGrid"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-title">닉네임 <span class="sec-note">선택 · 이 기기에만 저장</span></div>
+        <input id="nickInput" class="text-input" type="text" maxlength="10" placeholder="예: 모찌" autocomplete="off">
+        <p class="sec-help">실명·학교·연락처는 받지 않아요. 비워 두어도 괜찮아요.</p>
+      </div>
+      <div class="sec">
+        <div class="sec-title">조작</div>
+        <ul class="help-list">
+          <li>왼쪽 아래 <b>동그란 조이스틱</b>으로 걸어요 (카메라가 보는 방향 기준).</li>
+          <li>바닥을 탭하거나 <b>하단 장소 칩</b>으로 이동해요.</li>
+          <li>화면을 드래그하면 캐릭터 중심으로 <b>360도</b> 둘러봐요.</li>
+          <li>빈 창가 자리를 탭하면 앉아서 스탠드가 켜져요.</li>
+        </ul>
+      </div>
+      <div class="sec">
+        <div class="sec-title">안전 안내</div>
+        <ul class="help-list">
+          <li>닉네임만 저장해요. 실명·학교·연락처를 받지 않아요.</li>
+          <li>인사·응원·포스트잇은 <b>정해진 문장 카드</b>만 써요. 자유 입력 공개가 없어요.</li>
+          <li>카메라·마이크·자유 채팅·DM·랭킹이 없어요. 연속 출석 압박도 없어요.</li>
+          <li>체험용 친구는 실제 접속자가 아니에요.</li>
+        </ul>
+      </div>
+      <div class="sec">
+        <div class="sec-title">출처</div>
+        <p class="sec-help" style="margin:0">창밖 사진: Wikimedia Commons (파리·알프스 CC0, 교토·산토리니·뉴욕 CC BY-SA 4.0) · 3D: Three.js r144 (MIT) · 음악: 모찌월드 자체 제작</p>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn-primary" data-close="settingsSheet" type="button">닫기</button>
+    </div>
+  </div>
+</section>
+
+<!-- 오늘의 한 판 (수업) -->
+<section id="lessonModal" class="sheet-wrap full" aria-label="오늘의 한 판">
+  <div class="sheet lesson-sheet">
+    <div class="sheet-head lesson-head">
+      <div class="lesson-head-left">
+        <button id="lessonClose" class="sheet-close" type="button" aria-label="닫기">✕</button>
+        <div>
+          <div class="lesson-kicker">오늘의 한 판 · 5~10분 압축</div>
+          <h2 id="lessonTitle">중1 수학 · 소인수분해</h2>
+        </div>
+      </div>
+      <div class="lesson-tabs" id="lessonTabs"></div>
+    </div>
+    <div id="lessonSteps" class="lesson-steps"></div>
+    <div id="lessonBody" class="lesson-body"></div>
+    <div id="lessonFoot" class="lesson-foot"></div>
+  </div>
+</section>
+
+<!-- 음악 코너 -->
+<section id="musicSheet" class="sheet-wrap" aria-label="음악 코너">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-kicker">MUSIC CORNER</div>
+        <h2>음악 코너</h2>
+      </div>
+      <button class="sheet-close" data-close="musicSheet" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body">
+      <p class="sheet-lead">닫아도 음악은 계속 나와요. 돌아다니면서 미니 플레이어로 들을 수 있어요.</p>
+      <div id="trackList" class="track-list"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn-ghost" id="musicCloseKeep" type="button">닫고 계속 듣기</button>
+    </div>
+  </div>
+</section>
+
+<!-- 책상 꾸미기 -->
+<section id="decorSheet" class="sheet-wrap" aria-label="책상 꾸미기">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-kicker">MY DESK</div>
+        <h2>책상 꾸미기</h2>
+      </div>
+      <button class="sheet-close" data-close="decorSheet" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="sec">
+        <div class="sec-title">소품 <span class="sec-note">켜고 끄면 바로 저장돼요</span></div>
+        <div id="propRow" class="prop-row"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-title">포스트잇 색</div>
+        <div id="postitColors" class="postit-colors"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-title">포스트잇 문장 <span class="sec-note">정해진 응원 문장 카드만</span></div>
+        <div id="postitList" class="postit-list"></div>
+      </div>
+      <div class="sec">
+        <button id="toDeskZoom" class="btn-wide" type="button">책상 확대 보기 — 포스트잇 크게 읽기</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 힐링 서클 : 응원 카드 + 음악 -->
+<section id="cheerSheet" class="sheet-wrap" aria-label="응원 카드">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-kicker">HEALING CIRCLE</div>
+        <h2>응원 문장 카드</h2>
+      </div>
+      <button class="sheet-close" data-close="cheerSheet" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body">
+      <p class="sheet-lead">정해진 문장 카드 중 하나를 골라 가볍게 건네요. 자유 입력은 없어요.</p>
+      <div id="cheerList" class="cheer-list"></div>
+      <div class="sec" style="margin-top:16px">
+        <div class="sec-title">힐링 음악 <span class="sec-note">힐링 서클에서 바로 재생</span></div>
+        <div id="healTrackList" class="track-list compact"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 호흡 가이드 오버레이 -->
+<div id="breathOverlay" class="overlay hidden" aria-label="호흡 가이드">
+  <div class="breath-card">
+    <div class="breath-kicker">4 · 4 · 4 호흡</div>
+    <div class="breath-ring-wrap">
+      <div class="breath-ring"><div class="breath-core" id="breathCore"></div></div>
+    </div>
+    <div id="breathPhase" class="breath-phase">들이쉬세요</div>
+    <div id="breathSub" class="breath-sub">4초 동안 천천히 — 1회차</div>
+    <div class="breath-steps"><span data-ph="in">들이쉬기 4초</span><span data-ph="hold">멈추기 4초</span><span data-ph="out">내쉬기 4초</span></div>
+    <button id="breathStop" class="btn-primary" type="button">호흡 마치기</button>
+  </div>
+</div>
+
+<!-- 조용히 집중 : 나가기 버튼 -->
+<button id="focusExit" class="focus-exit hidden" type="button">조용히 집중 마치기</button>
+<div id="focusVignette" class="focus-vignette hidden"></div>
+
+<!-- WebGL 미지원 폴백 -->
+<div id="webglError" class="overlay hidden">
+  <div class="breath-card error-card">
+    <div class="loader-kicker">LOUNGE 15</div>
+    <h2>3D 공간을 열 수 없어요</h2>
+    <p>이 브라우저에서 WebGL을 사용할 수 없어요. 다른 브라우저나 기기에서 다시 열어 주세요.</p>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

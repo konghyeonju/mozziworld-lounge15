@@ -1,0 +1,27 @@
+라운지 15 (Lounge 15) — 제작 명세 및 출처
+==========================================
+
+창밖 실사 사진 (Wikimedia Commons)
+- assets/windows/paris.jpg      "Eiffel Tower, Paris 12 June 2023" — CC0
+  https://commons.wikimedia.org/wiki/File:Eiffel_Tower,_Paris_12_June_2023.jpg
+- assets/windows/kyoto.jpg      "Kiyomizu-dera, Kyoto, November 2016 -01" — CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Kiyomizu-dera,_Kyoto,_November_2016_-01.jpg
+- assets/windows/santorini.jpg  "1000 Three domes of Oia in Santorini (Giles Laurent)" — CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:1000_Three_domes_of_Oia_in_Santorini_Photo_by_Giles_Laurent.jpg
+- assets/windows/alps.jpg       "Matterhorn sunset 2016 (Unsplash)" — CC0
+  https://commons.wikimedia.org/wiki/File:Matterhorn_sunset_2016_(Unsplash).jpg
+- assets/windows/newyork.jpg    "Lower Manhattan from Jersey City September 2020 panorama" — CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Lower_Manhattan_from_Jersey_City_September_2020_panorama.jpg
+사진은 창밖 배경용으로 크롭·축소·압축해 사용했습니다.
+
+음악 (assets/audio)
+- intro.mp3  ← 모찌월드 자체 제작 '모던록 피아노 인트로' (10초, 96kbps 재인코딩)
+- song.mp3   ← 모찌월드 자체 제작 '모찌 모던록 송' (96kbps 재인코딩)
+- 세 번째 트랙 '브라우저 앰비언트 사운드'는 Web Audio로 실시간 생성됩니다.
+
+3D 엔진
+- vendor/three.min.js — Three.js r144 (MIT License) 로컬 번들 (외부 CDN 없음)
+
+저장 데이터 (localStorage, 기기 안에만)
+- lounge15_character / window / timeMode / seat / props / postitColor / postitIdx / nickname / lessons
+- 실명·학교·연락처를 받지 않으며, 자유 채팅·DM·랭킹·카메라·마이크가 없습니다.
