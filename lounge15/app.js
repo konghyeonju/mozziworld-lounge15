@@ -2319,7 +2319,7 @@ const orbit = { theta: 0, phi: 1.1, radius: 7.6, lift: 0 };
 const orbitT = { theta: 0, phi: 1.1, radius: 7.6, lift: 0 };
 const ORBIT_LIFT_MAX = 7.0;        // 위로 드래그하면 천장 스카이라이트를 올려다보는 높이
 const ORBIT_LIFT_PER_RAD = 5.6;
-const SEAT_LIFT_MAX = 4.2;         // 앉아서 위로 드래그 → 창 위쪽·천장 올려다보기
+const SEAT_LIFT_MAX = 6.0;         // 앉아서 위로 드래그 → 창 위쪽·천장 올려다보기
 const camState = {
   pos: new THREE.Vector3(0, 3.0, 18),
   look: new THREE.Vector3(0, 1.1, 10),
