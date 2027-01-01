@@ -1,0 +1,138 @@
+/* =========================================================================
+   🌀 라운지 15 — '기다리는 모찌' 5종 오버레이·모달 스타일 (waiting.css)
+   ① 모찌가 먼저 말 걸기  ② 기다리고 있는 모찌  ③ 준비해 둔 것
+   ④ 모찌의 하루(시간·날씨)  ⑤ 흔적 남기기(이름표)
+   - 3D 장면 위에 얹는 DOM: 말풍선(#lwBubble)·이름표(#lwNameTag·#lwWaitTag)·
+     모찌의 하루 칩(#lwDayBar)·빗방울(#lwRain)·편지 모달(#lwLetterModal)
+   ========================================================================= */
+
+/* ---------- 말풍선 ---------- */
+#lwBubble{
+  position:fixed; left:0; top:0; z-index:35; display:none; pointer-events:none;
+  max-width:min(300px, calc(100vw - 24px)); min-width:148px;
+  transform:translate(-50%, -100%);
+  background:#FFFBF4; border:2px solid #F3D6B4; border-radius:20px;
+  padding:10px 13px 11px; box-shadow:0 12px 30px rgba(28,18,10,.38);
+  color:#3B2A20; text-align:left;
+}
+#lwBubble.show{display:block; animation:lwPop .22s ease-out}
+@keyframes lwPop{from{opacity:0; margin-top:6px}to{opacity:1; margin-top:0}}
+#lwBubble .lw-bb-tag{
+  display:inline-flex; align-items:center; height:22px; padding:0 9px; border-radius:999px;
+  background:#FFE4EC; color:#C23E72; font-size:10.5px; font-weight:900; margin-bottom:5px; white-space:nowrap;
+  max-width:100%; overflow:hidden; text-overflow:ellipsis;
+}
+#lwBubble .lw-bb-text{margin:0; font-size:15px; font-weight:900; line-height:1.38; color:#3B2A20; word-break:keep-all}
+#lwBubble .lw-bb-sub{margin-top:5px; font-size:11px; font-weight:800; color:#8A7360; line-height:1.4; word-break:keep-all}
+#lwBubble .lw-bb-tail{
+  position:absolute; left:50%; bottom:-11px; width:18px; height:18px; margin-left:-9px;
+  background:#FFFBF4; border-right:2px solid #F3D6B4; border-bottom:2px solid #F3D6B4;
+  transform:rotate(45deg) skew(8deg, 8deg); border-radius:0 0 5px 0;
+}
+
+/* ---------- 이름표 · 비워 둔 자리 표 ---------- */
+#lwNameTag, #lwWaitTag{
+  position:fixed; left:0; top:0; z-index:24; display:none; pointer-events:none;
+  transform:translate(-50%, -100%);
+  align-items:center; gap:4px; height:28px; padding:0 11px; border-radius:999px;
+  font-size:11.5px; font-weight:900; white-space:nowrap; letter-spacing:-.01em;
+}
+#lwNameTag{
+  background:linear-gradient(180deg,#FFF8E8,#FFE9C2); border:2px solid #E6B36C; color:#6B4312;
+  box-shadow:0 6px 16px rgba(0,0,0,.32);
+}
+#lwNameTag:after, #lwWaitTag:after{
+  content:""; position:absolute; left:50%; bottom:-8px; width:10px; height:10px; margin-left:-5px;
+  background:inherit; border-right:2px solid; border-bottom:2px solid; transform:rotate(45deg);
+}
+#lwNameTag:after{border-color:#E6B36C}
+#lwWaitTag{
+  background:rgba(255,247,238,.94); border:2px dashed #F19CB9; color:#B53A6E;
+  box-shadow:0 5px 14px rgba(0,0,0,.26);
+}
+#lwWaitTag:after{border-color:#F19CB9}
+#lwNameTag.show, #lwWaitTag.show{display:inline-flex}
+
+/* ---------- 모찌의 하루 칩 + 날씨 토글 ---------- */
+#lwDayBar{
+  position:fixed; left:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 74px); z-index:27;
+  display:flex; align-items:center; gap:5px; height:34px; padding:0 4px 0 11px;
+  border-radius:999px; background:rgba(30,22,16,.64); backdrop-filter:blur(8px);
+  border:1px solid rgba(255,220,170,.28); color:#FFEBCB; font-size:10.5px; font-weight:800;
+  white-space:nowrap; pointer-events:auto; box-shadow:0 6px 16px rgba(0,0,0,.22);
+  max-width:calc(100vw - 150px);
+}
+#lwDayBar .lw-db-state{overflow:hidden; text-overflow:ellipsis; max-width:100%; line-height:1}
+#lwDayBar .lw-db-weather{
+  flex:none; height:26px; padding:0 9px; border-radius:999px; background:rgba(255,236,200,.96);
+  color:#5C3A12; font-size:10.5px; font-weight:900; white-space:nowrap;
+}
+#lwDayBar .lw-db-weather[aria-pressed="true"]{background:linear-gradient(180deg,#BFD9FF,#8FB7F0); color:#16325C}
+/* 하단 바가 두 줄(힐링 서클 근처)이거나 캡슐(빈백·창가·책상 확대)일 때는 그 위로 올린다 */
+body.bar-tall #lwDayBar, body.lw-up1 #lwDayBar{bottom:calc(env(safe-area-inset-bottom,0px) + 138px)}
+body.cinematic #lwDayBar, body.focus-mode #lwDayBar, body.fire-gaze #lwDayBar{opacity:0; pointer-events:none}
+body.cinematic #lwBubble, body.fire-gaze #lwBubble{opacity:0}
+
+/* ---------- 비 오는 날 : 가벼운 빗방울 파티클 ---------- */
+#lwRain{position:fixed; inset:0; z-index:20; pointer-events:none; overflow:hidden; display:none;
+  background:linear-gradient(180deg, rgba(120,150,190,.16), rgba(90,120,160,.06) 55%, rgba(50,70,100,.14))}
+#lwRain.on{display:block}
+#lwRain i{
+  position:absolute; top:-16%; width:1.6px; border-radius:999px;
+  background:linear-gradient(180deg, rgba(220,236,255,0), rgba(220,236,255,.85));
+  animation:lwFall linear infinite;
+}
+@keyframes lwFall{
+  0%{transform:translate3d(0,-8vh,0) rotate(11deg); opacity:0}
+  10%{opacity:1}
+  100%{transform:translate3d(-9vw,116vh,0) rotate(11deg); opacity:.18}
+}
+
+/* ---------- 오늘의 작은 편지 모달 ---------- */
+#lwLetterModal{position:fixed; inset:0; z-index:65; display:none; align-items:flex-end; justify-content:center; padding:0}
+#lwLetterModal.open{display:flex}
+#lwLetterModal .lw-lm-back{position:absolute; inset:0; background:rgba(20,14,10,.22)}
+#lwLetterModal .lw-lm-card{
+  position:relative; width:min(430px, 100%); max-height:58vh; overflow-y:auto; scrollbar-width:none;
+  background:linear-gradient(180deg,#FFFBF2 0%,#FFF2DE 100%); border:2px solid #F2D8B0; border-bottom:0; border-radius:26px 26px 0 0;
+  padding:22px 18px calc(env(safe-area-inset-bottom,0px) + 16px); box-shadow:0 -16px 44px rgba(0,0,0,.36); display:flex; flex-direction:column; gap:8px;
+  animation:lwSheetUp .26s cubic-bezier(.22,.86,.3,1); color:#3B2A20;
+}
+@keyframes lwSheetUp{from{transform:translateY(40px); opacity:.4}to{transform:none; opacity:1}}
+#lwLetterModal .lw-lm-card::-webkit-scrollbar{display:none}
+#lwLetterModal .lw-lm-card:before{
+  content:""; position:absolute; left:50%; top:2px; width:86px; height:20px; margin-left:-43px;
+  background:rgba(255,214,226,.9); border-left:2px dashed rgba(255,255,255,.75); border-right:2px dashed rgba(255,255,255,.75);
+  border-radius:2px; transform:rotate(-2deg); box-shadow:0 1px 3px rgba(120,80,40,.16);
+}
+#lwLetterModal .lw-lm-x{
+  position:absolute; right:12px; top:12px; width:32px; height:32px; border-radius:50%;
+  background:#FFF2DF; color:#7A5B4A; font-size:13px; font-weight:900; display:grid; place-items:center;
+  border:1px solid rgba(90,60,35,.12);
+}
+#lwLetterModal .lw-lm-kicker{font-size:11px; font-weight:900; color:#D24B7E; letter-spacing:.02em}
+#lwLetterModal .lw-lm-date{font-size:11.5px; font-weight:800; color:#9A7C63}
+#lwLetterModal .lw-lm-gift{
+  align-self:flex-start; display:inline-flex; align-items:center; gap:4px; height:30px; padding:0 12px;
+  border-radius:999px; background:linear-gradient(135deg,#FFF1CB,#FFE2AE); border:1px solid #EFCB8A;
+  color:#7A4F12; font-size:11.5px; font-weight:800; margin-top:2px;
+}
+#lwLetterModal .lw-lm-gift b{font-weight:900}
+#lwLetterModal .lw-lm-text{
+  margin:6px 0 2px; font-family:"Noto Serif CJK KR","Noto Serif KR",serif; font-size:17px; font-weight:800;
+  line-height:1.58; color:#3B2A20; letter-spacing:-.01em; word-break:keep-all;
+  background:linear-gradient(180deg, transparent 62%, rgba(255,224,122,.5) 62%); border-radius:4px; padding:0 2px;
+}
+#lwLetterModal .lw-lm-mood{
+  align-self:flex-start; display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px;
+  background:#FFE4EC; color:#B8366A; font-size:11px; font-weight:900;
+}
+#lwLetterModal .lw-lm-note{
+  font-size:11px; font-weight:800; color:#A2856F; background:rgba(255,244,228,.9); border-radius:12px;
+  padding:7px 10px; line-height:1.45; word-break:keep-all;
+}
+#lwLetterModal .lw-lm-foot{font-size:11px; font-weight:800; color:#9A7C63; margin-top:2px}
+#lwLetterModal .lw-lm-close{
+  height:46px; border-radius:16px; margin-top:4px; background:linear-gradient(180deg,#FFC978,#F0A040);
+  color:#42230A; font-size:13.5px; font-weight:900; box-shadow:0 8px 18px rgba(240,160,64,.3), inset 0 1px 0 rgba(255,255,255,.4);
+}

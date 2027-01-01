@@ -2932,6 +2932,8 @@ function setupInput() {
 function handleTap(cx, cy) {
   if (state.fireGaze) return;
   if (anySheetOpen() || state.focusMode) return;
+  /* '기다리는 모찌' ③ 책상 위 선물 상자·코코아·편지 탭 → 오늘의 편지 모달 */
+  if (window.LoungeWaiting && window.LoungeWaiting.tapCheck && window.LoungeWaiting.tapCheck(cx, cy)) return;
   if (state.mode === 'seated') {
     // 앉은 화면에서 책상을 탭하면 확대
     const rect = canvas.getBoundingClientRect();
@@ -4667,6 +4669,8 @@ function endCinematic(skipped) {
   }
   cine.kind = null;
   updateLampStates();
+  /* '기다리는 모찌' ① 시네마틱이 끝나거나 건너뛰면 모찌가 다가와 먼저 인사한다 */
+  if (window.LoungeWaiting && window.LoungeWaiting.onEntry) { try { window.LoungeWaiting.onEntry(!!skipped); } catch (err) { /* noop */ } }
 }
 function interruptCinematic() { if (cine.active) endCinematic(true); }
 function playSoftSettle() {
@@ -5208,6 +5212,9 @@ function animate(now) {
   const barKey = state.mode + (nearCircleNow ? ':c' : '');
   if (barKey !== lastBarKey) { lastBarKey = barKey; renderBottombar(); }
 
+  /* '기다리는 모찌' 5종(인사·기다림·선물·하루·이름표) 갱신 */
+  if (window.LoungeWaiting && window.LoungeWaiting.update) { try { window.LoungeWaiting.update(dt); } catch (err) { /* noop */ } }
+
   renderer.render(scene, camera);
 }
 let lastBarKey = '';
@@ -5354,7 +5361,20 @@ async function init() {
         showToast('화면이 다시 준비됐어요 · 있던 자리와 꾸밈은 그대로예요', 3600);
       }
     } catch (err) {}
+    /* '기다리는 모찌' ① 시네마틱이 없는 입장(재방문·?cine=0)에서도 로더가 걷힌 뒤 모찌가 먼저 인사 */
+    if (!cine.active && window.LoungeWaiting && window.LoungeWaiting.onEntry) {
+      setTimeout(() => { if (!cine.active) { try { window.LoungeWaiting.onEntry(false); } catch (err) { /* noop */ } } }, startCine === 'soft' ? 1300 : 400);
+    }
   }, 350);
+
+  // '기다리는 모찌'(waiting.js)가 장면·플레이어·앉기 기능을 안전하게 빌려 쓰는 최소 다리
+  window.__lounge15Bridge = {
+    THREE, scene, camera, renderer, state, world, player, friends, interactables,
+    CIRCLE, BOOTH_X, SEAT_Z, SEAT_Y, cushionPos,
+    buildDoll, startDollIdle, animateDoll, showBubble, showToast,
+    sitAt, standUp, sitCushion, standFromCushion, enterDeskZoom, exitDeskZoom, setCameraPreset,
+    std, blobShadow, makeCanvas, canvasTex,
+  };
 
   // 디버그/테스트 훅
   window.__lounge = {
